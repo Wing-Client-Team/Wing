@@ -36,6 +36,17 @@ jobs:
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 
+    - name: Upload release JAR
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v7
+      with:
+        name: release-jar
+        path: |
+          build/libs/wing-*.jar
+          !build/libs/*-dev.jar
+        if-no-files-found: error
+        retention-days: 1
+
     # NOTE: The Gradle Wrapper is the default and recommended way to run Gradle (https://docs.gradle.org/current/userguide/gradle_wrapper.html).
     # If your project does not have the Gradle Wrapper configured, you can use the following configuration to run Gradle with a specified version.
     #
@@ -46,3 +57,40 @@ jobs:
     #
     # - name: Build with Gradle 8.9
     #   run: gradle build
+
+  publish-release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - name: Download release JAR
+      uses: actions/download-artifact@v8
+      with:
+        name: release-jar
+        path: release-assets
+
+    - name: Publish GitHub Release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        RELEASE_TAG: commit-${{ github.sha }}
+        RELEASE_TITLE: "Build #${{ github.run_number }}"
+      run: |
+        shopt -s nullglob
+        assets=(release-assets/*.jar)
+        if (( ${#assets[@]} != 1 )); then
+          echo "Expected exactly one distributable JAR, found ${#assets[@]}." >&2
+          exit 1
+        fi
+
+        if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+        else
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --title "$RELEASE_TITLE" \
+            --notes "Automated release for commit ${GITHUB_SHA}." \
+            --target "$GITHUB_SHA" \
+            --latest
+        fi
