@@ -1,29 +1,23 @@
 package dev.wings.client.gui.clickgui
 
-import dev.wings.client.gui.ClickGuiManager
-import dev.wings.client.gui.ClickGuiSettings
-import dev.wings.client.gui.components.ClickAction
-import dev.wings.client.gui.components.KeybindComponent
+import dev.wings.client.gui.clickgui.tabs.ClickGuiTabScreen
+import dev.wings.client.gui.clickgui.tabs.ModulesTab
+import dev.wings.client.gui.components.TooltipInfo
+import dev.wings.client.gui.components.clickAction
+import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleRegistery
 import dev.wings.client.module.ModuleTags
-import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
-import net.minecraft.network.chat.Component
 
-class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
+class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
     private val panels = mutableListOf<CategoryPanel>()
 
-    private var mouseX = 0
-    private var mouseY = 0
     private var draggedPanel: CategoryPanel? = null
     private var dragOffsetX = 0
     private var dragOffsetY = 0
 
-    override fun init() {
-        super.init()
+    override fun onTabInit() {
         ModuleRegistery.initialize()
 
         panels.clear()
@@ -52,41 +46,17 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
 
         savePositions()
     }
-    // Panorama in the title screen
-    override fun extractBackground(graphics: GuiGraphicsExtractor) {
-        if (minecraft.level == null) {
-            extractPanorama(graphics)
-        }
-    }
 
-    override fun extractRenderState(graphics: GuiGraphicsExtractor) {
-        graphics.fill(0, 0, width, height, ClickGuiTheme.screenTint)
-        graphics.fillGradient(
-            0,
-            0,
-            width,
-            height,
-            ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 0),
-            ClickGuiTheme.screenGradient
-        )
-
+    override fun renderContent(graphics: GuiGraphicsExtractor) {
         panels.forEach { panel ->
             panel.render(graphics, font, mouseX, mouseY, height)
         }
-        renderTooltip(graphics)
     }
 
-    override fun mouseMoved(x: Double, y: Double) {
-        mouseX = x.toInt()
-        mouseY = y.toInt()
-    }
-
-    override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
-        mouseX = event.x().toInt()
-        mouseY = event.y().toInt()
+    override fun contentMouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         layoutPanels()
 
-        val panel = panelAt(mouseX, mouseY) ?: return super.mouseClicked(event, doubleClick)
+        val panel = panelAt(mouseX, mouseY) ?: return false
         bringToFront(panel)
 
         if (panel.isHeader(mouseX, mouseY)) {
@@ -113,10 +83,11 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
         return true
     }
 
-    override fun mouseDragged(event: MouseButtonEvent, dragX: Double, dragY: Double): Boolean {
-        mouseX = event.x().toInt()
-        mouseY = event.y().toInt()
-
+    override fun contentMouseDragged(
+        event: MouseButtonEvent,
+        dragX: Double,
+        dragY: Double
+    ): Boolean {
         val panel = draggedPanel
         if (panel != null) {
             if (!event.isLeftMouse()) {
@@ -125,19 +96,22 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
 
             panel.x = (event.x().toInt() - dragOffsetX)
                 .coerceIn(0, maxOf(0, width - panel.width))
-            panel.y = (event.y().toInt() - dragOffsetY)
+            panel.y = event.y().toInt() - dragOffsetY
             panel.layout(height)
-            panel.y = panel.y.coerceIn(0, maxOf(0, height - panel.height))
+            panel.y = panel.y.coerceIn(
+                contentTop,
+                maxOf(contentTop, height - panel.height)
+            )
+            panel.layout(height)
             return true
         }
 
-        val handled = panels.any { candidate ->
+        return panels.any { candidate ->
             candidate.mouseDragged(mouseX, mouseY, event.clickAction())
         }
-        return handled || super.mouseDragged(event, dragX, dragY)
     }
 
-    override fun mouseReleased(event: MouseButtonEvent): Boolean {
+    override fun contentMouseReleased(event: MouseButtonEvent): Boolean {
         val panel = draggedPanel
         if (panel != null) {
             draggedPanel = null
@@ -146,20 +120,21 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
             return true
         }
 
-        var handled = false
         panels.forEach { candidate ->
             candidate.mouseReleased(event.x().toInt(), event.y().toInt(), event.clickAction())
-            handled = true
         }
-        return handled || super.mouseReleased(event)
+        return panels.isNotEmpty()
     }
 
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontal: Double, vertical: Double): Boolean {
-        this.mouseX = mouseX.toInt()
-        this.mouseY = mouseY.toInt()
+    override fun contentMouseScrolled(
+        mouseX: Double,
+        mouseY: Double,
+        horizontal: Double,
+        vertical: Double
+    ): Boolean {
         layoutPanels()
 
-        val panel = panelAt(this.mouseX, this.mouseY) ?: return false
+        val panel = panelAt(mouseX.toInt(), mouseY.toInt()) ?: return false
         if (panel.maxScroll() <= 0) {
             return false
         }
@@ -170,33 +145,15 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
         return true
     }
 
-    override fun keyPressed(event: KeyEvent): Boolean {
-        if (KeybindComponent.isCapturing()) {
-            if (event.isEscape) {
-                KeybindComponent.cancelActive()
-            } else {
-                KeybindComponent.capture(event.key())
-            }
-            return true
-        }
-
-        if (event.isEscape || ClickGuiManager.matchesToggleKey(event)) {
-            if (ClickGuiManager.matchesToggleKey(event)) {
-                ClickGuiManager.consumeToggleKey()
-            }
-            onClose()
-            return true
-        }
-
-        return super.keyPressed(event)
+    override fun contentTooltipAt(mouseX: Int, mouseY: Int): TooltipInfo? {
+        val panel = panelAt(mouseX, mouseY) ?: return null
+        return panel.tooltipAt(mouseX, mouseY)
     }
 
-    override fun isPauseScreen(): Boolean = false
+    override fun shouldShowTooltip(): Boolean = draggedPanel == null
 
-    override fun removed() {
-        KeybindComponent.cancelActive()
+    override fun onTabRemoved() {
         savePositions()
-        super.removed()
     }
 
     private fun panelAt(x: Int, y: Int): CategoryPanel? {
@@ -209,75 +166,13 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
         }
     }
 
-    private fun renderTooltip(graphics: GuiGraphicsExtractor) {
-        if (!ClickGuiSettings.tooltips.value || draggedPanel != null) {
-            return
-        }
-
-        val panel = panelAt(mouseX, mouseY) ?: return
-        val tooltip = panel.tooltipAt(mouseX, mouseY) ?: return
-
-        val maxTextWidth = minOf(170, maxOf(40, width - 24))
-        val lines = buildList {
-            wrapTooltip(tooltip.title, maxTextWidth).forEach { line ->
-                add(line to ClickGuiTheme.textHeader)
-            }
-            wrapTooltip(tooltip.description, maxTextWidth).forEach { line ->
-                add(line to ClickGuiTheme.textMuted)
-            }
-        }
-        if (lines.isEmpty()) {
-            return
-        }
-
-        val lineStep = font.lineHeight + 1
-        val tooltipWidth = (lines.maxOf { font.width(it.first) } + 14)
-            .coerceAtMost(maxOf(40, width - 8))
-        val tooltipHeight = 7 + lines.size * lineStep
-
-        var x = mouseX + 10
-        var y = mouseY + 12
-        x = x.coerceIn(4, maxOf(4, width - tooltipWidth - 4))
-        y = y.coerceIn(4, maxOf(4, height - tooltipHeight - 4))
-
-        graphics.fill(
-            x - 1,
-            y - 1,
-            x + tooltipWidth + 1,
-            y + tooltipHeight + 1,
-            ClickGuiTheme.tooltipBorder
-        )
-        graphics.fill(x, y, x + tooltipWidth, y + tooltipHeight, ClickGuiTheme.tooltipBackground)
-
-        lines.forEachIndexed { index, (text, color) ->
-            graphics.text(
-                font,
-                text,
-                x + 7,
-                y + 4 + index * lineStep,
-                color,
-                true
-            )
-        }
-    }
-
-    private fun wrapTooltip(text: String, maxWidth: Int): List<String> {
-        if (text.isBlank()) {
-            return emptyList()
-        }
-
-        return font.splitIgnoringLanguage(Component.literal(text), maxWidth)
-            .map { line -> line.getString(Int.MAX_VALUE) }
-            .filter { line -> line.isNotEmpty() }
-    }
-
     private fun layoutDefault() {
         if (panels.isEmpty()) {
             return
         }
 
         var x = ClickGuiTheme.MARGIN_X
-        var y = ClickGuiTheme.MARGIN_Y
+        var y = contentTop
         var rowHeight = 0
 
         panels.forEach { panel ->
@@ -306,7 +201,10 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
         panels.forEach { panel ->
             panel.x = panel.x.coerceIn(0, maxOf(0, width - panel.width))
             panel.layout(height)
-            panel.y = panel.y.coerceIn(0, maxOf(0, height - panel.height))
+            panel.y = panel.y.coerceIn(
+                contentTop,
+                maxOf(contentTop, height - panel.height)
+            )
             panel.layout(height)
         }
     }
@@ -317,21 +215,18 @@ class ClickGuiScreen : Screen(Component.literal("Wing ClickGUI")) {
         }
     }
 
-    private fun MouseButtonEvent.clickAction(): ClickAction {
-        return when {
-            isLeftMouse() -> ClickAction.LEFT
-            isRightMouse() -> ClickAction.RIGHT
-            isMiddleMouse() -> ClickAction.MIDDLE
-            else -> ClickAction.OTHER
-        }
-    }
-
     private data class PanelPosition(val x: Int, val y: Int)
 
-    private companion object {
-        val savedPositions = mutableMapOf<ModuleTags, PanelPosition>()
-        val expandedModules = mutableSetOf<dev.wings.client.module.Module>()
-        var lastWidth = -1
-        var lastHeight = -1
+    companion object {
+        private val savedPositions = mutableMapOf<ModuleTags, PanelPosition>()
+        private val expandedModules = mutableSetOf<Module>()
+        private var lastWidth = -1
+        private var lastHeight = -1
+
+        fun resetLayout() {
+            savedPositions.clear()
+            lastWidth = -1
+            lastHeight = -1
+        }
     }
 }

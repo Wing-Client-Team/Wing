@@ -56,6 +56,29 @@ object ModuleConfig {
         markDirty()
     }
 
+    fun configPath(): String? = file?.toString()
+
+    fun saveNow(): Boolean {
+        if (!initialized) {
+            return false
+        }
+
+        dirty = false
+        return save()
+    }
+
+    fun reload(): Boolean {
+        if (!initialized) {
+            return false
+        }
+
+        val loaded = load()
+        if (loaded) {
+            dirty = false
+        }
+        return loaded
+    }
+
     private fun markDirty() {
         dirty = true
     }
@@ -69,10 +92,10 @@ object ModuleConfig {
         save()
     }
 
-    private fun load() {
-        val target = file ?: return
+    private fun load(): Boolean {
+        val target = file ?: return false
         if (!Files.isRegularFile(target)) {
-            return
+            return false
         }
 
         val root = try {
@@ -80,7 +103,7 @@ object ModuleConfig {
                 .asJsonObject
         } catch (error: Exception) {
             Wing.logger.warn("Failed to read Wing config from {}", target, error)
-            return
+            return false
         }
 
         Wing.logger.info("Loaded Wing modules from {}", target)
@@ -108,6 +131,8 @@ object ModuleConfig {
                 }
             }
         }
+
+        return true
     }
 
     private fun applySetting(setting: Setting<*>, settingsJson: JsonObject) {
@@ -125,8 +150,8 @@ object ModuleConfig {
         }
     }
 
-    private fun save() {
-        val target = file ?: return
+    private fun save(): Boolean {
+        val target = file ?: return false
         try {
             Files.createDirectories(target.parent)
             val temp = target.resolveSibling("${target.fileName}.tmp")
@@ -146,7 +171,9 @@ object ModuleConfig {
             }
         } catch (error: Exception) {
             Wing.logger.warn("Failed to save Wing config to {}", target, error)
+            return false
         }
+        return true
     }
 
     private fun buildJson(): JsonObject {

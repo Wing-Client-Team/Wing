@@ -8,6 +8,6 @@ class BooleanSetting(
     description: String = ""
 ) : Setting<Boolean>(name, defaultValue, description) {
     fun toggle() {
-        value = !value
+        set(!value)
     }
 }

@@ -1,7 +1,7 @@
 package dev.wings.client.gui
 
 import com.mojang.blaze3d.platform.InputConstants
-import dev.wings.client.gui.clickgui.ClickGuiScreen
+import dev.wings.client.gui.clickgui.tabs.ClickGuiTabs
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
@@ -65,7 +65,7 @@ object ClickGuiManager {
         }
 
         when (client.gui.screen()) {
-            null, is TitleScreen -> client.gui.setScreen(ClickGuiScreen())
+            null, is TitleScreen -> ClickGuiTabs.openModules()
             else -> Unit
         }
     }
