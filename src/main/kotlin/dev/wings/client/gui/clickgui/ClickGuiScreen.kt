@@ -1,5 +1,6 @@
 package dev.wings.client.gui.clickgui
 
+import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.tabs.ClickGuiTabScreen
 import dev.wings.client.gui.clickgui.tabs.ModulesTab
 import dev.wings.client.gui.components.TooltipInfo
@@ -42,6 +43,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
             }
             layoutPanels()
             clampPanels()
+            resolveCollisions()
         }
 
         savePositions()
@@ -79,6 +81,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
 
         if (panel.mouseClicked(mouseX, mouseY, event.clickAction())) {
             layoutPanels()
+            resolveCollisions(panel)
         }
         return true
     }
@@ -103,6 +106,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
                 maxOf(contentTop, height - panel.height)
             )
             panel.layout(height)
+            resolveCollisions(panel)
             return true
         }
 
@@ -190,11 +194,117 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
         }
 
         clampPanels()
+        resolveCollisions()
         savePositions()
     }
 
     private fun layoutPanels() {
         panels.forEach { panel -> panel.layout(height) }
+    }
+
+    private fun resolveCollisions(anchor: CategoryPanel? = null) {
+        if (!ClickGuiSettings.panelCollision.value || panels.size < 2) {
+            return
+        }
+
+        clampPanels()
+
+        repeat(MAX_COLLISION_PASSES) {
+            var moved = false
+
+            if (anchor != null) {
+                for (other in panels) {
+                    if (other === anchor || !overlaps(anchor, other)) {
+                        continue
+                    }
+                    if (tryPush(anchor, other)) {
+                        moved = true
+                    }
+                }
+            }
+
+            for (i in panels.indices) {
+                val first = panels[i]
+                for (j in i + 1 until panels.size) {
+                    val second = panels[j]
+                    if (!overlaps(first, second)) {
+                        continue
+                    }
+
+                    val resolved = when {
+                        first === anchor -> tryPush(first, second) || tryPush(second, first)
+                        second === anchor -> tryPush(second, first) || tryPush(first, second)
+                        else -> tryPush(second, first) || tryPush(first, second)
+                    }
+                    if (resolved) {
+                        moved = true
+                    }
+                }
+            }
+
+            if (!moved) {
+                return
+            }
+        }
+    }
+
+    private fun overlaps(first: CategoryPanel, second: CategoryPanel): Boolean {
+        return first.x < second.x + second.width &&
+            second.x < first.x + first.width &&
+            first.y < second.y + second.height &&
+            second.y < first.y + first.height
+    }
+
+    // Moves the mover to the nearest free side of the fixed panel.
+    // Returns false and restores the mover when it cannot be separated.
+    private fun tryPush(fixed: CategoryPanel, mover: CategoryPanel): Boolean {
+        if (!overlaps(fixed, mover)) {
+            return true
+        }
+
+        val overlapX = minOf(fixed.x + fixed.width, mover.x + mover.width) -
+            maxOf(fixed.x, mover.x)
+        val overlapY = minOf(fixed.y + fixed.height, mover.y + mover.height) -
+            maxOf(fixed.y, mover.y)
+
+        val oldX = mover.x
+        val oldY = mover.y
+
+        val fixedCenterX = fixed.x + fixed.width / 2f
+        val moverCenterX = mover.x + mover.width / 2f
+        val fixedCenterY = fixed.y + fixed.height / 2f
+        val moverCenterY = mover.y + mover.height / 2f
+
+        if (overlapX <= overlapY) {
+            mover.x = if (moverCenterX >= fixedCenterX) {
+                fixed.x + fixed.width
+            } else {
+                fixed.x - mover.width
+            }
+            mover.x = mover.x.coerceIn(0, maxOf(0, width - mover.width))
+        } else {
+            mover.y = if (moverCenterY >= fixedCenterY) {
+                fixed.y + fixed.height
+            } else {
+                fixed.y - mover.height
+            }
+        }
+
+        mover.layout(height)
+        mover.x = mover.x.coerceIn(0, maxOf(0, width - mover.width))
+        mover.y = mover.y.coerceIn(
+            contentTop,
+            maxOf(contentTop, height - mover.height)
+        )
+        mover.layout(height)
+
+        if (overlaps(fixed, mover) || (mover.x == oldX && mover.y == oldY)) {
+            mover.x = oldX
+            mover.y = oldY
+            mover.layout(height)
+            return false
+        }
+        return true
     }
 
     private fun clampPanels() {
@@ -218,6 +328,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
     private data class PanelPosition(val x: Int, val y: Int)
 
     companion object {
+        private const val MAX_COLLISION_PASSES = 32
         private val savedPositions = mutableMapOf<ModuleTags, PanelPosition>()
         private val expandedModules = mutableSetOf<Module>()
         private var lastWidth = -1

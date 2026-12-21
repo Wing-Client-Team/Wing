@@ -7,11 +7,12 @@ import dev.wings.client.module.ModuleTags
 // settings row for the UI
 object ClickGuiModule : Module(
     name = "Click GUI",
-    description = "Change the ClickGUI open key and toggle its tooltips.",
+    description = "Settings for the ClickGUI",
     category = ModuleTags.CLICKGUI,
     toggleable = false,
     showKeybind = false
 ) {
     val openKey = setting(ClickGuiSettings.openKey)
     val tooltips = setting(ClickGuiSettings.tooltips)
+    val panelCollision = setting(ClickGuiSettings.panelCollision)
 }

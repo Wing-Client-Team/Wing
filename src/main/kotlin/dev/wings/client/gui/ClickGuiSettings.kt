@@ -18,4 +18,10 @@ object ClickGuiSettings {
         defaultValue = true,
         description = "Show descriptions when hovering modules and settings."
     )
+
+    val panelCollision = BooleanSetting(
+        name = "Panel Collision",
+        defaultValue = true,
+        description = "Push category panels apart so they cannot overlap."
+    )
 }
