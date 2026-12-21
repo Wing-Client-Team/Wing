@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AddressCheckMixin",
+    "FullbrightMixin",
     "ZoomModuleMixin",
     "ZoomScrollMixin",
     "ZoomSensitivityMixin"

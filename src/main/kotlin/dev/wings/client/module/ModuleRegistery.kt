@@ -2,6 +2,7 @@ package dev.wings.client.module
 
 import dev.wings.client.module.modules.client.ClickGuiModule
 import dev.wings.client.module.modules.movement.Sprint
+import dev.wings.client.module.modules.render.Fullbright
 import dev.wings.client.module.modules.render.Zoom
 
 object ModuleRegistery {
@@ -16,6 +17,7 @@ object ModuleRegistery {
         initialized = true
         register(Sprint)
         register(Zoom)
+        register(Fullbright)
         register(ClickGuiModule)
     }
 
