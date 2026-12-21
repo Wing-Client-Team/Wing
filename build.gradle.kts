@@ -1,6 +1,6 @@
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.19.4"
-    kotlin("jvm") version "2.4.21"
+    id("net.fabricmc.fabric-loom") version "1.20.2"
+    kotlin("jvm") version "2.5.0"
 }
 
 version = project.property("mod_version") as String
@@ -19,7 +19,7 @@ val launcherRuntime = configurations.create("launcherRuntime")
 dependencies {
     minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
-    implementation("net.fabricmc:fabric-language-kotlin:1.14.2+kotlin.2.4.21")
+    implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
     add(launcherRuntime.name, kotlin("stdlib"))
     implementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_version")}")
 }
