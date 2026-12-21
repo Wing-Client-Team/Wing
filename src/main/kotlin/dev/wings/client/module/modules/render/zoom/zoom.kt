@@ -59,7 +59,7 @@ object Zoom : Module(
             minimum = 5.0,
             maximum = 60.0,
             step = 1.0,
-            description = "Smoothing speed, higher = faster"
+            description = "How fast should the smooth transition go, higher = faster"
         )
     )
 
