@@ -9,7 +9,7 @@ import java.net.URI
 import javax.swing.JLabel
 import javax.swing.JOptionPane
 
-private val REPOSITORY: URI = URI.create("https://github.com/The-Chicken-Cult/Wing")
+private val REPOSITORY: URI = URI.create("https://github.com/Wing-Client-Team/Wing")
 
 fun main() {
     if (GraphicsEnvironment.isHeadless()) {
