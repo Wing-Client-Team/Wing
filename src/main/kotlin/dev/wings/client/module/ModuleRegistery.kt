@@ -22,12 +22,25 @@ object ModuleRegistery {
     }
 
     fun register(module: Module) {
-        modulesByTag.getOrPut(module.category) { mutableListOf() }.add(module)
+        val root = rootModule(module)
+        val roots = modulesByTag.getOrPut(root.category) { mutableListOf() }
+        if (root !in roots) {
+            roots += root
+        }
     }
 
     fun modules(tag: ModuleTags): List<Module> = modulesByTag[tag].orEmpty()
 
-    fun all(): List<Module> = modulesByTag.values.flatten()
+    fun all(): List<Module> = modulesByTag.values.flatten().flatMap { module ->
+        listOf(module) + module.allSubModules()
+    }
 
     fun populatedTags(): List<ModuleTags> = ModuleTags.entries.filter { modules(it).isNotEmpty() }
+
+    private fun rootModule(module: Module): Module {
+        var current = module
+        while (true) {
+            current = current.parent ?: return current
+        }
+    }
 }

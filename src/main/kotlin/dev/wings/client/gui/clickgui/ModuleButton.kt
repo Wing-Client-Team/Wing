@@ -9,7 +9,7 @@ import dev.wings.client.module.Module
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 
-    // module row with expandable settings
+    // module row with expandable settings and sub-modules
 
 class ModuleButton(
     val module: Module,
@@ -18,6 +18,10 @@ class ModuleButton(
     private val components: List<GuiComponent> = module.settings.mapNotNull { setting ->
         SettingComponents.create(setting)
     }
+
+    private val subModuleButtons: List<ModuleButton> = module.subModules
+        .sortedBy { child -> child.name }
+        .map { child -> ModuleButton(child, expandedModules) }
 
     private var enableAnimation = if (module.enabled) 1.0f else 0.0f
     private var hoverProgress = 0.0f
@@ -33,20 +37,31 @@ class ModuleButton(
         private set
 
     val height: Int
-        get() = ClickGuiTheme.ROW_HEIGHT +
-            if (expanded) components.sumOf { it.height } else 0
+        get() = ClickGuiTheme.ROW_HEIGHT + if (expanded) {
+            components.sumOf { component -> component.height } +
+                subModuleButtons.sumOf { button -> button.height }
+        } else {
+            0
+        }
 
     fun layout(x: Int, y: Int, width: Int) {
         this.x = x
         this.y = y
         this.width = width
 
+        if (!expanded) {
+            return
+        }
+
         var top = y + ClickGuiTheme.ROW_HEIGHT
-        if (expanded) {
-            components.forEach { component ->
-                component.layout(x + 1, top, width - 2)
-                top += component.height
-            }
+        components.forEach { component ->
+            component.layout(x + 1, top, width - 2)
+            top += component.height
+        }
+
+        subModuleButtons.forEach { button ->
+            button.layout(x, top, width)
+            top += button.height
         }
     }
 
@@ -79,6 +94,9 @@ class ModuleButton(
             components.forEach { component ->
                 component.render(graphics, font, mouseX, mouseY)
             }
+            subModuleButtons.forEach { button ->
+                button.render(graphics, font, mouseX, mouseY)
+            }
         }
     }
 
@@ -99,8 +117,14 @@ class ModuleButton(
             return false
         }
 
-        return components.any { component ->
-            component.mouseClicked(mouseX, mouseY, action)
+        if (components.any { component ->
+                component.mouseClicked(mouseX, mouseY, action)
+            }) {
+            return true
+        }
+
+        return subModuleButtons.any { button ->
+            button.mouseClicked(mouseX, mouseY, action)
         }
     }
 
@@ -109,14 +133,23 @@ class ModuleButton(
             return false
         }
 
-        return components.any { component ->
-            component.mouseDragged(mouseX, mouseY, action)
+        if (components.any { component ->
+                component.mouseDragged(mouseX, mouseY, action)
+            }) {
+            return true
+        }
+
+        return subModuleButtons.any { button ->
+            button.mouseDragged(mouseX, mouseY, action)
         }
     }
 
     fun mouseReleased(mouseX: Int, mouseY: Int, action: ClickAction) {
         components.forEach { component ->
             component.mouseReleased(mouseX, mouseY, action)
+        }
+        subModuleButtons.forEach { button ->
+            button.mouseReleased(mouseX, mouseY, action)
         }
     }
 
@@ -137,6 +170,13 @@ class ModuleButton(
             val setting = (component as? SettingComponent<*>)?.setting ?: continue
             if (setting.description.isNotBlank()) {
                 return TooltipInfo(setting.name, setting.description)
+            }
+        }
+
+        for (button in subModuleButtons) {
+            val tooltip = button.tooltipAt(mouseX, mouseY)
+            if (tooltip != null) {
+                return tooltip
             }
         }
 
@@ -201,21 +241,24 @@ class ModuleButton(
     }
 
     private fun toggleExpanded() {
-        expanded = !expanded
         if (expanded) {
-            expandedModules.add(module)
+            collapse()
         } else {
-            expandedModules.remove(module)
+            expanded = true
+            expandedModules.add(module)
         }
     }
 
     fun collapse() {
-        if (!expanded) {
-            return
+        if (expanded) {
+            expanded = false
+            expandedModules.remove(module)
         }
+        subModuleButtons.forEach { button -> button.collapse() }
+    }
 
-        expanded = false
-        expandedModules.remove(module)
+    fun hasExpanded(): Boolean {
+        return expanded || subModuleButtons.any { button -> button.hasExpanded() }
     }
 
     private fun approach(current: Float, target: Float, step: Float): Float {

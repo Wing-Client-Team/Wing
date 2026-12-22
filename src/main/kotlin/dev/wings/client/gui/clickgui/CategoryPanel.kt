@@ -24,12 +24,19 @@ class CategoryPanel(
     var y: Int = 0
     var height: Int = 0
         private set
+    var heightLimit: Int = Int.MAX_VALUE
     var scroll: Int = 0
 
     private var headerHover = 0.0f
 
     val contentTop: Int
         get() = y + ClickGuiTheme.PANEL_HEADER + 1
+
+    val minimumHeight: Int
+        get() = ClickGuiTheme.PANEL_HEADER + 1 + ClickGuiTheme.ROW_HEIGHT
+
+    val naturalHeight: Int
+        get() = ClickGuiTheme.PANEL_HEADER + 1 + contentHeight()
 
     fun contentHeight(): Int = buttons.sumOf { it.height }
 
@@ -39,10 +46,11 @@ class CategoryPanel(
     }
 
     fun layout(screenHeight: Int) {
-        val totalContent = contentHeight()
-        val maxHeight = (screenHeight - ClickGuiTheme.BOTTOM_MARGIN - y)
-            .coerceAtLeast(ClickGuiTheme.PANEL_HEADER + 1 + ClickGuiTheme.ROW_HEIGHT)
-        height = (ClickGuiTheme.PANEL_HEADER + 1 + totalContent).coerceAtMost(maxHeight)
+        val availableHeight = (screenHeight - ClickGuiTheme.BOTTOM_MARGIN - y)
+            .coerceAtLeast(minimumHeight)
+        val maxHeight = minOf(availableHeight, heightLimit)
+            .coerceAtLeast(minimumHeight)
+        height = naturalHeight.coerceAtMost(maxHeight)
         scroll = scroll.coerceIn(0, maxScroll())
 
         var top = contentTop - scroll
@@ -76,7 +84,7 @@ class CategoryPanel(
         buttons.forEach { button -> button.collapse() }
     }
 
-    private fun hasExpandedModules(): Boolean = buttons.any { button -> button.expanded }
+    private fun hasExpandedModules(): Boolean = buttons.any { button -> button.hasExpanded() }
 
     fun render(
         graphics: GuiGraphicsExtractor,
