@@ -1,7 +1,10 @@
 package dev.wings.client.module
 
-import dev.wings.client.module.modules.client.ClickGuiModule
+import dev.wings.client.module.modules.movement.AutoSneak
 import dev.wings.client.module.modules.movement.Sprint
+import dev.wings.client.module.modules.movement.Twerk
+import dev.wings.client.module.modules.render.BlockSelection
+import dev.wings.client.module.modules.render.Freecam
 import dev.wings.client.module.modules.render.Fullbright
 import dev.wings.client.module.modules.render.Zoom
 
@@ -16,9 +19,12 @@ object ModuleRegistery {
 
         initialized = true
         register(Sprint)
+        register(AutoSneak)
+        register(Twerk)
         register(Zoom)
         register(Fullbright)
-        register(ClickGuiModule)
+        register(BlockSelection)
+        register(Freecam)
     }
 
     fun register(module: Module) {

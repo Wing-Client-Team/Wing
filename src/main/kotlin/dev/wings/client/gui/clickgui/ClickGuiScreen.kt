@@ -211,14 +211,14 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
             return
         }
 
-        var x = ClickGuiTheme.MARGIN_X
+        var x = ClickGuiTheme.marginX
         var y = contentTop
         var rowHeight = 0
 
         panels.forEach { panel ->
-            if (x > ClickGuiTheme.MARGIN_X && x + panel.width > width - ClickGuiTheme.MARGIN_X) {
-                x = ClickGuiTheme.MARGIN_X
-                y += rowHeight + ClickGuiTheme.PANEL_GAP
+            if (x > ClickGuiTheme.marginX && x + panel.width > width - ClickGuiTheme.marginX) {
+                x = ClickGuiTheme.marginX
+                y += rowHeight + ClickGuiTheme.panelGap
                 rowHeight = 0
             }
 
@@ -226,7 +226,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
             panel.y = y
             panel.layout(height)
             rowHeight = maxOf(rowHeight, panel.height)
-            x += panel.width + ClickGuiTheme.PANEL_GAP
+            x += panel.width + ClickGuiTheme.panelGap
         }
 
         clampPanels()
@@ -385,7 +385,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
 
         clearHeightLimits()
 
-        val gap = ClickGuiTheme.PANEL_GAP
+        val gap = ClickGuiTheme.panelGap
         val cellWidth = panels.maxOf { it.width }
         val columns = ((width + gap) / (cellWidth + gap)).coerceAtLeast(1)
         val rows = (panels.size + columns - 1) / columns
@@ -393,7 +393,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
         val startX = if (gridWidth <= width) (width - gridWidth) / 2 else 0
 
         val minimumHeight = panels[0].minimumHeight
-        val availableHeight = (height - ClickGuiTheme.BOTTOM_MARGIN - contentTop)
+        val availableHeight = (height - ClickGuiTheme.bottomMargin - contentTop)
             .coerceAtLeast(minimumHeight)
         val rowBudget = ((availableHeight - gap * (rows - 1)) / rows)
             .coerceAtLeast(minimumHeight)
@@ -507,7 +507,7 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
 
         val maxX = maxOf(0, width - panel.width)
         val maxY = maxOf(contentTop, height - panel.minimumHeight)
-        val xs = linkedSetOf(0, maxX, minOf(ClickGuiTheme.MARGIN_X, maxX))
+        val xs = linkedSetOf(0, maxX, minOf(ClickGuiTheme.marginX, maxX))
         val ys = linkedSetOf(
             contentTop,
             maxY,

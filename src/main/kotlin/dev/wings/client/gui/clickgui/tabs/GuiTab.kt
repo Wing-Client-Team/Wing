@@ -1,5 +1,6 @@
 package dev.wings.client.gui.clickgui.tabs
 
+import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.ClickGuiScreen
 import dev.wings.client.gui.clickgui.ClickGuiTheme
 import dev.wings.client.gui.components.GuiComponent
@@ -7,7 +8,6 @@ import dev.wings.client.gui.components.SettingComponent
 import dev.wings.client.gui.components.SettingComponents
 import dev.wings.client.gui.components.TooltipInfo
 import dev.wings.client.gui.components.clickAction
-import dev.wings.client.module.modules.client.ClickGuiModule
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.MouseButtonEvent
@@ -22,7 +22,7 @@ object GuiTab : ClickGuiTab(
 }
 
 class GuiTabScreen : ClickGuiTabScreen(GuiTab) {
-    private val components: List<GuiComponent> = ClickGuiModule.settings.mapNotNull { setting ->
+    private val components: List<GuiComponent> = ClickGuiSettings.generalSettings.mapNotNull { setting ->
         SettingComponents.create(setting)
     }
 
@@ -99,7 +99,7 @@ class GuiTabScreen : ClickGuiTabScreen(GuiTab) {
         panelWidth = minOf(260, maxOf(140, width - 24))
         panelX = (width - panelWidth) / 2
 
-        var relativeTop = ClickGuiTheme.PANEL_HEADER + 1 + 6
+        var relativeTop = ClickGuiTheme.panelHeader + 1 + 6
         val componentTops = components.map { component ->
             val top = relativeTop
             relativeTop += component.height
@@ -109,7 +109,7 @@ class GuiTabScreen : ClickGuiTabScreen(GuiTab) {
         val buttonTop = relativeTop + 5
         relativeTop = buttonTop + resetButton.height
 
-        panelHeight = font.lineHeight + 6
+        panelHeight = relativeTop + 6
         panelY = maxOf(contentTop, (height - panelHeight) / 2)
 
         components.forEachIndexed { index, component ->

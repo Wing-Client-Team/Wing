@@ -5,7 +5,17 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AddressCheckMixin",
+    "BlockSelectionLevelRendererMixin",
+    "FreecamCameraMixin",
+    "FreecamEntityMixin",
+    "FreecamGameModeMixin",
+    "FreecamGameRendererMixin",
+    "FreecamMinecraftMixin",
+    "FreecamPlayerMixin",
+    "FreecamScreenEffectMixin",
+    "FreecamVisGraphMixin",
     "FullbrightMixin",
+    "KeyboardInputMixin",
     "ZoomModuleMixin",
     "ZoomScrollMixin",
     "ZoomSensitivityMixin"

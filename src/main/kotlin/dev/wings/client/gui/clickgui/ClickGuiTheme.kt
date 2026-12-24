@@ -1,17 +1,9 @@
 package dev.wings.client.gui.clickgui
 
+import dev.wings.client.gui.editor.settings.UiEditorSettings
 import kotlin.math.roundToInt
 
-// TODO: make the gui customizable instead of inheriting mio's gui
 object ClickGuiTheme {
-    const val PANEL_WIDTH = 99
-    const val PANEL_HEADER = 14
-    const val ROW_HEIGHT = 13
-    const val SETTING_HEIGHT = 13
-    const val PANEL_GAP = 3
-    const val MARGIN_X = 10
-    const val BOTTOM_MARGIN = 5
-
     const val EXPANDER_WIDTH = 13
 
     const val TAB_BAR_TOP = 4
@@ -61,39 +53,136 @@ object ClickGuiTheme {
         )
     }
 
-    val accent = 0xFFC794F4.toInt()
+    val accent: Int
+        get() = opaque(UiEditorSettings.accentColor.value)
 
-    val screenTint = 0x64200D30
-    val screenGradient = 0x0FC794F4
+    val background: Int
+        get() = opaque(UiEditorSettings.windowColor.value)
 
-    val panelBody = 0x1EC794F4
-    val panelBorder = 0x6EC794F4
-    val headerLine = 0x59C794F4
-    val rowEnabled = 0x5AC794F4
-    val rowLine = 0x59C794F4
+    val backdrop: Int
+        get() = opaque(UiEditorSettings.backdropColor.value)
 
-    val settingFill = 0x36C794F4
-    val settingHover = 0x14FFFFFF
-    val settingLine = 0x3DC794F4
+    val panelWidth: Int
+        get() = UiEditorSettings.panelWidth.value.roundToInt()
 
-    val text = 0xFFE1E1E1.toInt()
-    val textEnabled = 0xFFFFFFFF.toInt()
-    val textHeader = 0xFFFFFFFF.toInt()
-    val textMuted = 0xFFB8A6C9.toInt()
+    val panelHeader: Int
+        get() = UiEditorSettings.panelHeaderHeight.value.roundToInt()
 
-    val tooltipBackground = 0xE60A0A0A.toInt()
-    val tooltipBorder = 0x66C794F4
+    val rowHeight: Int
+        get() = UiEditorSettings.rowHeight.value.roundToInt()
 
-    val tabBarBackground = 0xD9140A22.toInt()
-    val tabActive = 0x66C794F4
-    val tabHover = 0x1FFFFFFF
-    val windowBody = 0xB3140A22.toInt()
+    val settingHeight: Int
+        get() = UiEditorSettings.settingHeight.value.roundToInt()
 
-    val buttonFill = 0x4DC794F4
-    val buttonHover = 0x1FFFFFFF
-    val buttonBorder = 0x8EC794F4.toInt()
+    val panelGap: Int
+        get() = UiEditorSettings.panelGap.value.roundToInt()
+
+    val marginX: Int
+        get() = UiEditorSettings.screenMargin.value.roundToInt()
+
+    val bottomMargin: Int
+        get() = UiEditorSettings.bottomMargin.value.roundToInt()
+
+    val screenTint: Int
+        get() = withAlpha(backdrop, percentAlpha(UiEditorSettings.backdropOpacity.value))
+
+    val screenGradient: Int
+        get() = withAlpha(accent, percentAlpha(UiEditorSettings.glowStrength.value))
+
+    val panelBody: Int
+        get() = withAlpha(accent, percentAlpha(UiEditorSettings.panelOpacity.value))
+
+    private val borderAlpha: Int
+        get() = percentAlpha(UiEditorSettings.borderOpacity.value)
+
+    val panelBorder: Int
+        get() = if (UiEditorSettings.showBorders.value) {
+            withAlpha(accent, borderAlpha)
+        } else {
+            0
+        }
+
+    val headerLine: Int
+        get() = separatorColor(0.81)
+
+    val rowEnabled: Int
+        get() = withAlpha(accent, 0x5A)
+
+    val rowLine: Int
+        get() = separatorColor(0.81)
+
+    val settingFill: Int
+        get() = withAlpha(accent, 0x36)
+
+    val settingHover: Int = 0x14FFFFFF
+
+    val settingLine: Int
+        get() = separatorColor(0.55)
+
+    val text: Int
+        get() = opaque(UiEditorSettings.textColor.value)
+
+    val textEnabled: Int
+        get() = opaque(UiEditorSettings.brightTextColor.value)
+
+    val textHeader: Int
+        get() = opaque(UiEditorSettings.brightTextColor.value)
+
+    val textMuted: Int
+        get() = opaque(UiEditorSettings.mutedTextColor.value)
+
+    val tooltipBackground: Int
+        get() = withAlpha(
+            UiEditorSettings.tooltipColor.value,
+            percentAlpha(UiEditorSettings.tooltipOpacity.value)
+        )
+
+    val tooltipBorder: Int
+        get() = if (UiEditorSettings.showBorders.value) {
+            withAlpha(accent, (borderAlpha * 0.93).roundToInt())
+        } else {
+            0
+        }
+
+    val tabBarBackground: Int
+        get() = withAlpha(background, percentAlpha(UiEditorSettings.tabBarOpacity.value))
+
+    val tabActive: Int
+        get() = withAlpha(accent, 0x66)
+
+    val tabHover: Int = 0x1FFFFFFF
+
+    val windowBody: Int
+        get() = withAlpha(background, percentAlpha(UiEditorSettings.windowOpacity.value))
+
+    val buttonFill: Int
+        get() = withAlpha(accent, 0x4D)
+
+    val buttonHover: Int = 0x1FFFFFFF
+
+    val buttonBorder: Int
+        get() = if (UiEditorSettings.showBorders.value) {
+            withAlpha(accent, (borderAlpha * 1.3).roundToInt().coerceIn(0, 255))
+        } else {
+            0
+        }
 
     fun withAlpha(color: Int, alpha: Int): Int {
         return (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+    }
+
+    fun opaque(color: Int): Int {
+        return withAlpha(color, 0xFF)
+    }
+
+    private fun separatorColor(ratio: Double): Int {
+        if (!UiEditorSettings.showSeparators.value) {
+            return 0
+        }
+        return withAlpha(accent, (borderAlpha * ratio).roundToInt())
+    }
+
+    private fun percentAlpha(percent: Double): Int {
+        return (percent.coerceIn(0.0, 100.0) / 100.0 * 255.0).roundToInt()
     }
 }

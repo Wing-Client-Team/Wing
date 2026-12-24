@@ -3,6 +3,7 @@ package dev.wings.client.gui
 import com.mojang.blaze3d.platform.InputConstants
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.KeybindSetting
+import dev.wings.client.module.setting.Setting
 
 // ClickGUI settings
 
@@ -24,4 +25,8 @@ object ClickGuiSettings {
         defaultValue = true,
         description = "Push category panels apart so they cannot overlap."
     )
+
+    val generalSettings: List<Setting<*>> = listOf(openKey, tooltips, panelCollision)
+
+    val all: List<Setting<*>> = generalSettings
 }

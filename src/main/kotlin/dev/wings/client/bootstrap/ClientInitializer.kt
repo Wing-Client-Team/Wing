@@ -1,6 +1,7 @@
 package dev.wings.client.bootstrap
 
 import dev.wings.client.Wing
+import dev.wings.client.config.UiConfig
 import dev.wings.client.gui.ClickGuiManager
 import dev.wings.client.module.ModuleKeybinds
 import dev.wings.client.module.ModuleManager
@@ -17,6 +18,7 @@ class ClientInitializer {
         }
 
         initialized = true
+        UiConfig.initialize()
         ModuleManager.initialize()
         ModuleKeybinds.initialize()
         ClickGuiManager.initialize()

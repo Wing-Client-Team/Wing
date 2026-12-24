@@ -8,7 +8,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 class SliderComponent(
     setting: NumberSetting
 ) : SettingComponent<NumberSetting>(setting) {
-    override val height: Int = ClickGuiTheme.SETTING_HEIGHT
+    override val height: Int
+        get() = ClickGuiTheme.settingHeight
 
     private var dragging = false
     private var hoverProgress = 0.0f
@@ -90,18 +91,13 @@ class SliderComponent(
             return false
         }
 
-        when (action) {
-            ClickAction.LEFT -> {
-                dragging = true
-                updateValue(mouseX)
-                return true
-            }
-            ClickAction.RIGHT -> {
-                setting.reset()
-                return true
-            }
-            else -> return false
+        if (action != ClickAction.LEFT) {
+            return false
         }
+
+        dragging = true
+        updateValue(mouseX)
+        return true
     }
 
     override fun mouseDragged(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {

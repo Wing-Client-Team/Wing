@@ -30,14 +30,14 @@ class ModuleButton(
         private set
     var y: Int = 0
         private set
-    var width: Int = ClickGuiTheme.PANEL_WIDTH
+    var width: Int = ClickGuiTheme.panelWidth
         private set
 
     var expanded: Boolean = expandedModules.contains(module)
         private set
 
     val height: Int
-        get() = ClickGuiTheme.ROW_HEIGHT + if (expanded) {
+        get() = ClickGuiTheme.rowHeight + if (expanded) {
             components.sumOf { component -> component.height } +
                 subModuleButtons.sumOf { button -> button.height }
         } else {
@@ -53,7 +53,7 @@ class ModuleButton(
             return
         }
 
-        var top = y + ClickGuiTheme.ROW_HEIGHT
+        var top = y + ClickGuiTheme.rowHeight
         components.forEach { component ->
             component.layout(x + 1, top, width - 2)
             top += component.height
@@ -72,7 +72,7 @@ class ModuleButton(
 
     fun isHeader(mouseX: Int, mouseY: Int): Boolean {
         return mouseX >= x && mouseX < x + width &&
-            mouseY >= y && mouseY < y + ClickGuiTheme.ROW_HEIGHT
+            mouseY >= y && mouseY < y + ClickGuiTheme.rowHeight
     }
 
     fun render(
@@ -167,10 +167,8 @@ class ModuleButton(
                 continue
             }
 
-            val setting = (component as? SettingComponent<*>)?.setting ?: continue
-            if (setting.description.isNotBlank()) {
-                return TooltipInfo(setting.name, setting.description)
-            }
+            val tooltip = (component as? SettingComponent<*>)?.tooltip() ?: continue
+            return tooltip
         }
 
         for (button in subModuleButtons) {
@@ -193,7 +191,7 @@ class ModuleButton(
                 x + 1,
                 y,
                 fillRight,
-                y + ClickGuiTheme.ROW_HEIGHT,
+                y + ClickGuiTheme.rowHeight,
                 ClickGuiTheme.rowEnabled
             )
         }
@@ -203,7 +201,7 @@ class ModuleButton(
                 x + 1,
                 y,
                 x + width - 1,
-                y + ClickGuiTheme.ROW_HEIGHT,
+                y + ClickGuiTheme.rowHeight,
                 ClickGuiTheme.withAlpha(
                     ClickGuiTheme.settingHover,
                     (0x14 * hoverProgress).toInt()
@@ -213,13 +211,13 @@ class ModuleButton(
 
         graphics.fill(
             x,
-            y + ClickGuiTheme.ROW_HEIGHT - 1,
+            y + ClickGuiTheme.rowHeight - 1,
             x + width,
-            y + ClickGuiTheme.ROW_HEIGHT,
+            y + ClickGuiTheme.rowHeight,
             ClickGuiTheme.rowLine
         )
 
-        val textY = y + (ClickGuiTheme.ROW_HEIGHT - font.lineHeight + 1) / 2 -
+        val textY = y + (ClickGuiTheme.rowHeight - font.lineHeight + 1) / 2 -
             (hoverProgress * 1.2f).toInt()
         val color = if (module.enabled) {
             ClickGuiTheme.textEnabled

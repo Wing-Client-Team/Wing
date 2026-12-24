@@ -1,12 +1,21 @@
 package dev.wings.client.gui.clickgui.tabs
 
+import dev.wings.client.gui.editor.screen.UiEditorTab
 import net.minecraft.client.Minecraft
 
 object ClickGuiTabs {
-    val all: List<ClickGuiTab> = listOf(ModulesTab, GuiTab)
+    val all: List<ClickGuiTab> = listOf(ModulesTab, GuiTab, UiEditorTab)
+
+    val visible: List<ClickGuiTab>
+        get() = all.filter { tab -> tab.isVisible() }
 
     fun open(tab: ClickGuiTab) {
-        Minecraft.getInstance().gui.setScreen(tab.createScreen())
+        val target = if (tab.isVisible()) {
+            tab
+        } else {
+            visible.firstOrNull() ?: ModulesTab
+        }
+        Minecraft.getInstance().gui.setScreen(target.createScreen())
     }
 
     fun openModules() {

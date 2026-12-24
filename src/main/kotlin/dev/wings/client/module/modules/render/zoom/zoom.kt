@@ -49,13 +49,14 @@ object Zoom : Module(
         scrolledFactor = zoomFactor.value.toFloat()
     }
 
-    // Returns the smoothed multiplier applied to the camera FOV. When the module
-    // is off the factor eases back to 1, so disabling zoom is animated too.
-    fun currentZoomFactor(): Float {
+    // Advances the smoothing state. Should be called once per frame before the
+    // value is read; currentZoomFactor() itself stays free of side effects.
+    fun updateSmoothing() {
         val target = if (enabled) scrolledFactor else 1.0f
         if (!smooth.enabled) {
             smoothedFactor = target
-            return target
+            lastFrameNanos = 0L
+            return
         }
 
         val now = System.nanoTime()
@@ -71,8 +72,11 @@ object Zoom : Module(
         if (abs(target - smoothedFactor) < 0.001f) {
             smoothedFactor = target
         }
-        return smoothedFactor
     }
+
+    // Returns the smoothed multiplier applied to the camera FOV. When the module
+    // is off the factor eases back to 1, so disabling zoom is animated too.
+    fun currentZoomFactor(): Float = smoothedFactor
 
     // Sensitivity is relative to the zoom factor.
     // Zoom in lower sensitivity, zoom out for higher

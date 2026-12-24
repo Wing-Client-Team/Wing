@@ -13,6 +13,7 @@ public class ZoomModuleMixin {
     @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
     private void wing$applyZoom(float partialTick, CallbackInfoReturnable<Float> cir) {
         // Zoom out animation after disabling the module
+        Zoom.INSTANCE.updateSmoothing();
         float factor = Zoom.INSTANCE.currentZoomFactor();
         if (factor > 1.0f) {
             cir.setReturnValue(cir.getReturnValueF() / factor);
