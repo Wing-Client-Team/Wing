@@ -10,7 +10,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 class EnumComponent(
     setting: EnumSetting<*>
 ) : SettingComponent<EnumSetting<*>>(setting) {
-    override val height: Int = ClickGuiTheme.SETTING_HEIGHT
+    override val height: Int
+        get() = ClickGuiTheme.settingHeight
 
     private var hoverProgress = 0.0f
 

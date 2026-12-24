@@ -9,7 +9,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 class KeybindComponent(
     setting: KeybindSetting
 ) : SettingComponent<KeybindSetting>(setting) {
-    override val height: Int = ClickGuiTheme.SETTING_HEIGHT
+    override val height: Int
+        get() = ClickGuiTheme.settingHeight
 
     private var listening = false
     private var hoverProgress = 0.0f

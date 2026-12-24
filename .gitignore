@@ -1,7 +1,7 @@
 # please sort this alphabetically
 
-!README.md
 *.md
+!README.md
 .gradle/
 .idea/
 .kotlin/

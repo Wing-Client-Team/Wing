@@ -7,6 +7,5 @@ enum class ModuleTags(val displayName: String) {
     MISC("Misc"),
     RENDER("Render"),
     MOVEMENT("Movement"),
-    PLAYER("Player"),
-    CLICKGUI("ClickGUI")
+    PLAYER("Player")
 }

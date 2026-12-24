@@ -8,7 +8,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 class BooleanComponent(
     setting: BooleanSetting
 ) : SettingComponent<BooleanSetting>(setting) {
-    override val height: Int = ClickGuiTheme.SETTING_HEIGHT
+    override val height: Int
+        get() = ClickGuiTheme.settingHeight
 
     private var enabledProgress = if (setting.value) 1.0f else 0.0f
     private var hoverProgress = 0.0f
@@ -84,7 +85,6 @@ class BooleanComponent(
 
         when (action) {
             ClickAction.LEFT -> setting.toggle()
-            ClickAction.RIGHT -> setting.reset()
             else -> return false
         }
         return true

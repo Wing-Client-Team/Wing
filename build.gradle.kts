@@ -17,11 +17,11 @@ repositories {
 val launcherRuntime = configurations.create("launcherRuntime")
 
 dependencies {
-    minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
+    minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
     implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
     add(launcherRuntime.name, kotlin("stdlib"))
-    implementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_version")}")
+    implementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
 }
 
 tasks.jar {

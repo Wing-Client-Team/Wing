@@ -2,6 +2,7 @@ package dev.wings.client.gui.clickgui
 
 import dev.wings.client.gui.components.ClickAction
 import dev.wings.client.gui.components.TooltipInfo
+import dev.wings.client.gui.editor.settings.UiEditorSettings
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
 import net.minecraft.client.gui.Font
@@ -18,7 +19,8 @@ class CategoryPanel(
         .sortedBy { it.name }
         .map { module -> ModuleButton(module, expandedModules) }
 
-    val width: Int = ClickGuiTheme.PANEL_WIDTH
+    val width: Int
+        get() = ClickGuiTheme.panelWidth
 
     var x: Int = 0
     var y: Int = 0
@@ -30,23 +32,23 @@ class CategoryPanel(
     private var headerHover = 0.0f
 
     val contentTop: Int
-        get() = y + ClickGuiTheme.PANEL_HEADER + 1
+        get() = y + ClickGuiTheme.panelHeader + 1
 
     val minimumHeight: Int
-        get() = ClickGuiTheme.PANEL_HEADER + 1 + ClickGuiTheme.ROW_HEIGHT
+        get() = ClickGuiTheme.panelHeader + 1 + ClickGuiTheme.rowHeight
 
     val naturalHeight: Int
-        get() = ClickGuiTheme.PANEL_HEADER + 1 + contentHeight()
+        get() = ClickGuiTheme.panelHeader + 1 + contentHeight()
 
     fun contentHeight(): Int = buttons.sumOf { it.height }
 
     fun maxScroll(): Int {
-        val visibleContent = (height - ClickGuiTheme.PANEL_HEADER - 1).coerceAtLeast(0)
+        val visibleContent = (height - ClickGuiTheme.panelHeader - 1).coerceAtLeast(0)
         return (contentHeight() - visibleContent).coerceAtLeast(0)
     }
 
     fun layout(screenHeight: Int) {
-        val availableHeight = (screenHeight - ClickGuiTheme.BOTTOM_MARGIN - y)
+        val availableHeight = (screenHeight - ClickGuiTheme.bottomMargin - y)
             .coerceAtLeast(minimumHeight)
         val maxHeight = minOf(availableHeight, heightLimit)
             .coerceAtLeast(minimumHeight)
@@ -66,7 +68,7 @@ class CategoryPanel(
     }
 
     fun isHeader(mouseX: Int, mouseY: Int): Boolean {
-        return contains(mouseX, mouseY) && mouseY < y + ClickGuiTheme.PANEL_HEADER
+        return contains(mouseX, mouseY) && mouseY < y + ClickGuiTheme.panelHeader
     }
 
     fun isCollapseButton(mouseX: Int, mouseY: Int): Boolean {
@@ -74,10 +76,10 @@ class CategoryPanel(
             return false
         }
 
-        return mouseX >= x + width - ClickGuiTheme.PANEL_HEADER &&
+        return mouseX >= x + width - ClickGuiTheme.panelHeader &&
             mouseX < x + width &&
             mouseY >= y &&
-            mouseY < y + ClickGuiTheme.PANEL_HEADER
+            mouseY < y + ClickGuiTheme.panelHeader
     }
 
     fun collapseExpanded() {
@@ -106,33 +108,44 @@ class CategoryPanel(
             x,
             y,
             x + width,
-            y + ClickGuiTheme.PANEL_HEADER,
+            y + ClickGuiTheme.panelHeader,
             ClickGuiTheme.withAlpha(ClickGuiTheme.accent, headerAlpha)
         )
-        graphics.fill(
-            x,
-            y + ClickGuiTheme.PANEL_HEADER,
-            x + width,
-            y + ClickGuiTheme.PANEL_HEADER + 1,
-            ClickGuiTheme.headerLine
-        )
+        if (UiEditorSettings.festiveDecorations.value && UiEditorSettings.showSeparators.value) {
+            HolidayDecor.renderCandyLine(
+                graphics,
+                x,
+                y + ClickGuiTheme.panelHeader,
+                width,
+                1
+            )
+        } else {
+            graphics.fill(
+                x,
+                y + ClickGuiTheme.panelHeader,
+                x + width,
+                y + ClickGuiTheme.panelHeader + 1,
+                ClickGuiTheme.headerLine
+            )
+        }
+        HolidayDecor.renderSnowCap(graphics, x, y, width, tag.ordinal * 31 + 7)
         graphics.text(
             font,
             tag.displayName,
             x + 2,
-            y + (ClickGuiTheme.PANEL_HEADER - font.lineHeight + 1) / 2,
+            y + (ClickGuiTheme.panelHeader - font.lineHeight + 1) / 2,
             ClickGuiTheme.textHeader,
             true
         )
 
         if (hasExpandedModules()) {
-            val buttonLeft = x + width - ClickGuiTheme.PANEL_HEADER + 2
+            val buttonLeft = x + width - ClickGuiTheme.panelHeader + 2
             if (isCollapseButton(mouseX, mouseY)) {
                 graphics.fill(
                     buttonLeft,
                     y + 2,
                     x + width - 2,
-                    y + ClickGuiTheme.PANEL_HEADER - 2,
+                    y + ClickGuiTheme.panelHeader - 2,
                     ClickGuiTheme.withAlpha(ClickGuiTheme.textHeader, 0x28)
                 )
             }
@@ -142,7 +155,7 @@ class CategoryPanel(
                 font,
                 indicator,
                 x + width - 4 - font.width(indicator),
-                y + (ClickGuiTheme.PANEL_HEADER - font.lineHeight + 1) / 2,
+                y + (ClickGuiTheme.panelHeader - font.lineHeight + 1) / 2,
                 ClickGuiTheme.textHeader,
                 true
             )

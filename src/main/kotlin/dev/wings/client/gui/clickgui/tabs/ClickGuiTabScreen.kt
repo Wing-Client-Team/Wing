@@ -3,8 +3,10 @@ package dev.wings.client.gui.clickgui.tabs
 import dev.wings.client.gui.ClickGuiManager
 import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.ClickGuiTheme
+import dev.wings.client.gui.clickgui.HolidayDecor
 import dev.wings.client.gui.components.KeybindComponent
 import dev.wings.client.gui.components.TooltipInfo
+import dev.wings.client.gui.editor.settings.UiEditorSettings
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
@@ -67,6 +69,7 @@ abstract class ClickGuiTabScreen(
     }
 
     final override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val time = System.nanoTime() / 1_000_000_000.0
         graphics.fill(0, 0, width, height, ClickGuiTheme.screenTint)
         graphics.fillGradient(
             0,
@@ -76,8 +79,10 @@ abstract class ClickGuiTabScreen(
             ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 0),
             ClickGuiTheme.screenGradient
         )
+        HolidayDecor.renderBackdrop(graphics, 0, 0, width, height, time)
 
         renderContent(graphics)
+        HolidayDecor.renderForeground(graphics, 0, 0, width, height, time)
         renderTabBar(graphics)
         renderTooltip(graphics)
     }
@@ -171,35 +176,13 @@ abstract class ClickGuiTabScreen(
         height: Int,
         title: String
     ) {
-        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, ClickGuiTheme.panelBorder)
-        graphics.fill(x, y, x + width, y + height, ClickGuiTheme.windowBody)
-        graphics.fill(
-            x,
-            y,
-            x + width,
-            y + ClickGuiTheme.PANEL_HEADER,
-            ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 112)
-        )
-        graphics.fill(
-            x,
-            y + ClickGuiTheme.PANEL_HEADER,
-            x + width,
-            y + ClickGuiTheme.PANEL_HEADER + 1,
-            ClickGuiTheme.headerLine
-        )
-        graphics.text(
-            font,
-            title,
-            x + 3,
-            y + (ClickGuiTheme.PANEL_HEADER - font.lineHeight + 1) / 2,
-            ClickGuiTheme.textHeader,
-            true
-        )
+        renderWindowFrame(graphics, font, x, y, width, height, title)
     }
 
     private fun renderTabBar(graphics: GuiGraphicsExtractor) {
+        val visibleTabs = ClickGuiTabs.visible
         val metrics = ClickGuiTheme.tabMetrics(width, height)
-        val widths = tabWidths(metrics)
+        val widths = tabWidths(visibleTabs, metrics)
         val barWidth = tabBarWidth(widths, metrics)
         val barX = (width - barWidth) / 2
         val barY = metrics.barTop
@@ -221,12 +204,13 @@ abstract class ClickGuiTabScreen(
 
         var x = barX + metrics.barPadding
         val hoveredTab = tabAt(mouseX, mouseY)
-        ClickGuiTabs.all.forEachIndexed { index, candidate ->
+        visibleTabs.forEachIndexed { index, candidate ->
+            val tabIndex = ClickGuiTabs.all.indexOf(candidate)
             val tabWidth = widths[index]
             val active = candidate === tab
             val hovered = hoveredTab === candidate
-            hoverProgress[index] = approach(
-                hoverProgress[index],
+            hoverProgress[tabIndex] = approach(
+                hoverProgress[tabIndex],
                 if (hovered) 1.0f else 0.0f,
                 0.3f
             )
@@ -239,14 +223,25 @@ abstract class ClickGuiTabScreen(
                     barY + metrics.barHeight,
                     ClickGuiTheme.tabActive
                 )
-                graphics.fill(
-                    x,
-                    barY + metrics.barHeight - metrics.underline,
-                    x + tabWidth,
-                    barY + metrics.barHeight,
-                    ClickGuiTheme.accent
-                )
-            } else if (hoverProgress[index] > 0.01f) {
+                val underlineY = barY + metrics.barHeight - metrics.underline
+                if (UiEditorSettings.festiveDecorations.value) {
+                    HolidayDecor.renderCandyLine(
+                        graphics,
+                        x,
+                        underlineY,
+                        tabWidth,
+                        metrics.underline
+                    )
+                } else {
+                    graphics.fill(
+                        x,
+                        underlineY,
+                        x + tabWidth,
+                        barY + metrics.barHeight,
+                        ClickGuiTheme.accent
+                    )
+                }
+            } else if (hoverProgress[tabIndex] > 0.01f) {
                 graphics.fill(
                     x,
                     barY,
@@ -254,7 +249,7 @@ abstract class ClickGuiTabScreen(
                     barY + metrics.barHeight,
                     ClickGuiTheme.withAlpha(
                         ClickGuiTheme.tabHover,
-                        (0x1F * hoverProgress[index]).toInt()
+                        (0x1F * hoverProgress[tabIndex]).toInt()
                     )
                 )
             }
@@ -276,18 +271,23 @@ abstract class ClickGuiTabScreen(
 
             x += tabWidth + metrics.gap
         }
+
+        if (metrics.barHeight >= 14) {
+            HolidayDecor.renderSnowCap(graphics, barX, barY, barWidth, 0x7AB)
+        }
     }
 
     private fun tabAt(x: Int, y: Int): ClickGuiTab? {
+        val visibleTabs = ClickGuiTabs.visible
         val metrics = ClickGuiTheme.tabMetrics(width, height)
         val barY = metrics.barTop
         if (y < barY || y >= barY + metrics.barHeight) {
             return null
         }
 
-        val widths = tabWidths(metrics)
+        val widths = tabWidths(visibleTabs, metrics)
         var tabX = (width - tabBarWidth(widths, metrics)) / 2 + metrics.barPadding
-        ClickGuiTabs.all.forEachIndexed { index, candidate ->
+        visibleTabs.forEachIndexed { index, candidate ->
             if (x >= tabX && x < tabX + widths[index]) {
                 return candidate
             }
@@ -296,8 +296,11 @@ abstract class ClickGuiTabScreen(
         return null
     }
 
-    private fun tabWidths(metrics: ClickGuiTheme.TabMetrics): List<Int> {
-        return ClickGuiTabs.all.map { candidate ->
+    private fun tabWidths(
+        visibleTabs: List<ClickGuiTab>,
+        metrics: ClickGuiTheme.TabMetrics
+    ): List<Int> {
+        return visibleTabs.map { candidate ->
             font.width(candidate.name) + metrics.tabPadding * 2
         }
     }

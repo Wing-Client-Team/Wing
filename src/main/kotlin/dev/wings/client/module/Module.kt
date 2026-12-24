@@ -16,6 +16,7 @@ abstract class Module(
     val description: String,
     category: ModuleTags? = null,
     val toggleable: Boolean = true,
+    val persistEnabled: Boolean = true,
     showKeybind: Boolean = true,
     parent: Module? = null
 ) {

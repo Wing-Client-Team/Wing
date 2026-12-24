@@ -10,4 +10,6 @@ abstract class ClickGuiTab(
     abstract fun createScreen(): ClickGuiTabScreen
 
     abstract fun isScreen(screen: Screen): Boolean
+
+    open fun isVisible(): Boolean = true
 }
