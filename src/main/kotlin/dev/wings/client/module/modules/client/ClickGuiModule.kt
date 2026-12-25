@@ -8,7 +8,6 @@ import dev.wings.client.module.ModuleTags
 object ClickGuiModule : Module(
     name = "Click GUI",
     description = "Settings for the ClickGUI",
-    category = ModuleTags.CLICKGUI,
     toggleable = false,
     showKeybind = false
 ) {
