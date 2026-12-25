@@ -10,6 +10,10 @@
 
 A utility client for anarchy servers
 
+> [\!WARNING]
+> **Alpha Status:** This version of Wing is currently in the **Alpha** state.
+> Please expect bugs and incomplete features as we progress toward Beta.
+
 ## Installation
 
 <a href="https://docs.fabricmc.net/players/installing-fabric/"><img src="https://cdn.jonasjones.dev/mod-badges/support-fabric.png" width="150px" alt="Fabric Supported"></a>
