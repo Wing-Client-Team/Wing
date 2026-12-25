@@ -6,6 +6,7 @@
 ![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/Wing-Client-Team/Wing/gradle.yml?branch=main&logo=gradle)
 ![GitHub Contributors](https://img.shields.io/github/contributors/Wing-Client-Team/Wing)
 ![GitHub Repo Stars](https://img.shields.io/github/stars/Wing-Client-Team/Wing)
+![Github Lines of Code](https://shields.io/Wing-Client-Team/Wing/badges/loc.json)
 ![GitHub License](https://img.shields.io/github/license/Wing-Client-Team/Wing?logo=opensourceinitiative&logoColor=white&link=https%3A%2F%2Fopensource.org%2Flicense%2Fmit%2F)
 
 A utility client for anarchy servers

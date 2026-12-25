@@ -1,0 +1,24 @@
+name: Count Lines of Code
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  loc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Count LOC with tokei
+        run: |
+          sudo apt-get update && sudo apt-get install -y tokei
+          TOTAL=$(tokei -o json | jq '.Total.code')
+          echo "{\"schemaVersion\": 1, \"label\": \"lines of code\", \"message\": \"$TOTAL\", \"color\": \"blue\"}" > loc.json
+
+      - name: Push JSON to a separate branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: .
+          publish_branch: badges
+          keep_files: true
