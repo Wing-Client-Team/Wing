@@ -6,19 +6,22 @@ on:
 jobs:
   loc:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Count LOC with tokei
         run: |
           sudo apt-get update && sudo apt-get install -y tokei
           TOTAL=$(tokei -o json | jq '.Total.code')
-          echo "{\"schemaVersion\": 1, \"label\": \"lines of code\", \"message\": \"$TOTAL\", \"color\": \"blue\"}" > loc.json
+          mkdir -p badge
+          echo "{\"schemaVersion\": 1, \"label\": \"lines of code\", \"message\": \"$TOTAL\", \"color\": \"blue\"}" > badge/loc.json
 
       - name: Push JSON to a separate branch
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: .
+          publish_dir: ./badge
           publish_branch: badges
           keep_files: true
