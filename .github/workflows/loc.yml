@@ -20,6 +20,9 @@ jobs:
 
       - name: Push JSON to a separate branch
         uses: peaceiris/actions-gh-pages@v4.1.0
+        env:
+          # This repository uses SHA-256 object format; match it when the action runs `git init`
+          GIT_DEFAULT_HASH: sha256
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./badge
