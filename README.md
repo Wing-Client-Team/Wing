@@ -10,7 +10,15 @@
 
 A utility client for anarchy servers
 
----
+## Installation
+
+<a href="https://docs.fabricmc.net/players/installing-fabric/"><img src="https://cdn.jonasjones.dev/mod-badges/support-fabric.png" width="150px" alt="Fabric Supported"></a>
+1. Install Minecraft 26.4 or 26.4.1 [(download)](https://www.minecraft.net/en-us)
+2. Install Fabric [(download)](https://docs.fabricmc.net/players/installing-fabric/)
+3. Get the latest version of Wing [(download)](https://github.com/Wing-Client-Team/Wing/releases/latest)
+4. Get [Kotlin For Fabric](https://modrinth.com/mod/fabric-language-kotlin)
+5. Get the latest [Fabric API](https://modrinth.com/mod/fabric-api/) release
+6. Put the files in your `.minecraft/mods` folder
 
 ## Building
 
