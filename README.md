@@ -28,11 +28,11 @@ A utility client for anarchy servers
 ## Building
 
 To build the client, run
-```
+``` bash
 ./gradlew build       # output is in build/libs
 ```
 
 To launch Minecraft with the mod, run
-```
+``` bash
 ./gradlew runClient
 ```
