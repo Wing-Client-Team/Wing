@@ -16,19 +16,12 @@ repositories {
 
 val launcherRuntime = configurations.create("launcherRuntime")
 
-val isDevRun = gradle.startParameter.taskNames.any { taskName ->
-    taskName.substringAfterLast(':').matches(Regex("^run[A-Z].*"))
-}
-
-val minecraftVersion = project.property(if (isDevRun) "dev_minecraft_version" else "minecraft_version") as String
-val fabricVersion = project.property(if (isDevRun) "dev_fabric_version" else "fabric_version") as String
-
 dependencies {
-    minecraft("com.mojang:minecraft:$minecraftVersion")
+    minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
     implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
     add(launcherRuntime.name, kotlin("stdlib"))
-    implementation("net.fabricmc.fabric-api:fabric-api:$fabricVersion")
+    implementation("net.fabricmc.fabric-api:fabric-api:${project.property("fabric_version")}")
 }
 
 tasks.jar {
