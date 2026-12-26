@@ -10,6 +10,9 @@ abstract class Setting<T>(
     var value: T = defaultValue
         protected set
 
+    // The ClickGUI hides the setting while this returns false.
+    var visibleIf: () -> Boolean = { true }
+
     private val changeListeners = mutableListOf<() -> Unit>()
 
     fun onChange(listener: () -> Unit) {

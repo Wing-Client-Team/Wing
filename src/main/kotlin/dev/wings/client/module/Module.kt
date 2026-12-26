@@ -18,7 +18,9 @@ abstract class Module(
     val toggleable: Boolean = true,
     val persistEnabled: Boolean = true,
     showKeybind: Boolean = true,
-    parent: Module? = null
+    parent: Module? = null,
+    // Key in the config file. Set it where a short name could clash with another module.
+    val configKey: String = name
 ) {
     private val explicitCategory: ModuleTags? = category
 
@@ -38,6 +40,9 @@ abstract class Module(
     private val registeredSettings = mutableListOf<Setting<*>>()
     private val registeredSubModules = mutableListOf<Module>()
     private val changeListeners = mutableListOf<() -> Unit>()
+
+    // The ClickGUI hides a sub-module while this returns false.
+    var visibleIf: () -> Boolean = { true }
 
     var parent: Module? = parent
         private set
