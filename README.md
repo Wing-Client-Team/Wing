@@ -39,7 +39,7 @@ To launch Minecraft with the mod, run
 
 ## Getting Started
 
-How can i:
+### How can i...
 
 <details>
 <summary><strong>Launch the ClickGUI?</strong></summary>
