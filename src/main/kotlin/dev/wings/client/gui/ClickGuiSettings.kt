@@ -10,7 +10,7 @@ import dev.wings.client.module.setting.Setting
 object ClickGuiSettings {
     val openKey = KeybindSetting(
         name = "Open GUI",
-        defaultValue = InputConstants.KEY_RSHIFT,
+        defaultValue = InputConstants.KEY_BACKSLASH,
         description = "Keybind used to open the ClickGUI."
     )
 

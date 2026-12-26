@@ -15,13 +15,21 @@ class ModuleButton(
     val module: Module,
     private val expandedModules: MutableSet<Module>
 ) {
-    private val components: List<GuiComponent> = module.settings.mapNotNull { setting ->
-        SettingComponents.create(setting)
+    private val allComponents = module.settings.mapNotNull { setting ->
+        SettingComponents.create(setting)?.let { component -> setting to component }
     }
 
-    private val subModuleButtons: List<ModuleButton> = module.subModules
+    private val components: List<GuiComponent>
+        get() = allComponents
+            .filter { (setting, _) -> setting.visibleIf() }
+            .map { (_, component) -> component }
+
+    private val allSubModuleButtons: List<ModuleButton> = module.subModules
         .sortedBy { child -> child.name }
         .map { child -> ModuleButton(child, expandedModules) }
+
+    private val subModuleButtons: List<ModuleButton>
+        get() = allSubModuleButtons.filter { button -> button.module.visibleIf() }
 
     private var enableAnimation = if (module.enabled) 1.0f else 0.0f
     private var hoverProgress = 0.0f
@@ -145,10 +153,11 @@ class ModuleButton(
     }
 
     fun mouseReleased(mouseX: Int, mouseY: Int, action: ClickAction) {
-        components.forEach { component ->
+        // Includes hidden controls, so a drag always ends.
+        allComponents.forEach { (_, component) ->
             component.mouseReleased(mouseX, mouseY, action)
         }
-        subModuleButtons.forEach { button ->
+        allSubModuleButtons.forEach { button ->
             button.mouseReleased(mouseX, mouseY, action)
         }
     }
@@ -252,7 +261,7 @@ class ModuleButton(
             expanded = false
             expandedModules.remove(module)
         }
-        subModuleButtons.forEach { button -> button.collapse() }
+        allSubModuleButtons.forEach { button -> button.collapse() }
     }
 
     fun hasExpanded(): Boolean {

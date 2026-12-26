@@ -36,3 +36,14 @@ To launch Minecraft with the mod, run
 ``` bash
 ./gradlew runClient
 ```
+
+## Getting Started
+
+How can i:
+
+<details>
+<summary><strong>Launch the ClickGUI?</strong></summary>
+
+> Press `\`.
+
+</details>

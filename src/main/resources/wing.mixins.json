@@ -6,6 +6,9 @@
   "client": [
     "AddressCheckMixin",
     "BlockSelectionLevelRendererMixin",
+    "ElytraFlyInputMixin",
+    "ElytraFlyMoveMixin",
+    "ElytraFlyPacketMixin",
     "FreecamCameraMixin",
     "FreecamEntityMixin",
     "FreecamGameModeMixin",

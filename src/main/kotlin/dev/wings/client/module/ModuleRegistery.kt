@@ -1,6 +1,7 @@
 package dev.wings.client.module
 
 import dev.wings.client.module.modules.movement.AutoSneak
+import dev.wings.client.module.modules.movement.ElytraFly
 import dev.wings.client.module.modules.movement.Sprint
 import dev.wings.client.module.modules.movement.Twerk
 import dev.wings.client.module.modules.render.BlockSelection
@@ -21,6 +22,7 @@ object ModuleRegistery {
         register(Sprint)
         register(AutoSneak)
         register(Twerk)
+        register(ElytraFly)
         register(Zoom)
         register(Fullbright)
         register(BlockSelection)
