@@ -14,4 +14,5 @@ object ClickGuiModule : Module(
     val openKey = setting(ClickGuiSettings.openKey)
     val tooltips = setting(ClickGuiSettings.tooltips)
     val panelCollision = setting(ClickGuiSettings.panelCollision)
+    val globalChat = setting(ClickGuiSettings.globalChat)
 }

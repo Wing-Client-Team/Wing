@@ -26,7 +26,13 @@ object ClickGuiSettings {
         description = "Push category panels apart so they cannot overlap."
     )
 
-    val generalSettings: List<Setting<*>> = listOf(openKey, tooltips, panelCollision)
+    val globalChat = BooleanSetting(
+        name = "Global Chat",
+        defaultValue = true,
+        description = "Show the Global Chat tab in the ClickGUI."
+    )
+
+    val generalSettings: List<Setting<*>> = listOf(openKey, tooltips, panelCollision, globalChat)
 
     val all: List<Setting<*>> = generalSettings
 }
