@@ -12,7 +12,6 @@ import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.world.InteractionHand
@@ -167,8 +166,6 @@ object AutoTotem : Module(
     fun onUseBlock(self: LocalPlayer, hand: InteractionHand): Boolean {
         if (!enabled || hand != InteractionHand.MAIN_HAND) return false
         if (TotemGappleBind.apply(self, null) != AutoTotemItem.GAPPLE) return false
-        // Before the apple has arrived there is nothing to eat, so the block is used as usual.
-        if (!self.offhandItem.has(DataComponents.FOOD)) return false
         Minecraft.getInstance().gameMode?.useItem(self, InteractionHand.OFF_HAND)
         return true
     }
