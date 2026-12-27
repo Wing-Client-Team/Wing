@@ -1,11 +1,9 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.BoxRenderer
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
-import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.entity.Entity
-import kotlin.math.roundToInt
 
 // Draws a box around the target that fades in and out.
 object AuraRenderer {
@@ -47,21 +45,14 @@ object AuraRenderer {
 
         val partialTick = Minecraft.getInstance().deltaTracker.getGameTimeDeltaPartialTick(false).toDouble()
         val offset = entity.oldPosition().lerp(entity.position(), partialTick).subtract(entity.position())
-        val fill = color(AuraRender.fill.value, AuraRender.fillOpacity.value * opacity)
-        val outline = color(AuraRender.outline.value, AuraRender.outlineOpacity.value * opacity)
-        val width = Minecraft.getInstance().window.appropriateLineWidth * AuraRender.lineWidth.value.toFloat()
-        // Also visible through walls.
-        Gizmos.cuboid(entity.boundingBox.move(offset), GizmoStyle.strokeAndFill(outline, width, fill)).setAlwaysOnTop()
+        val fill = BoxRenderer.color(AuraRender.fill.value, AuraRender.fillOpacity.value * opacity)
+        val outline = BoxRenderer.color(AuraRender.outline.value, AuraRender.outlineOpacity.value * opacity)
+        BoxRenderer.draw(entity.boundingBox.move(offset), fill, outline, AuraRender.lineWidth.value)
     }
 
     private fun opacity(): Double {
         val progress = ((System.nanoTime() - startTime) / 1_000_000.0 / FADE_TIME).coerceIn(0.0, 1.0)
         val goal = if (visible) 1.0 else 0.0
         return startOpacity + (goal - startOpacity) * progress
-    }
-
-    private fun color(rgb: Int, opacityPercent: Double): Int {
-        val alpha = (opacityPercent / 100.0 * 255.0).roundToInt().coerceIn(0, 255)
-        return (alpha shl 24) or rgb
     }
 }

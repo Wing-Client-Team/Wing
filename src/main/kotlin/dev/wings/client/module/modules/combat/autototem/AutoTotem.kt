@@ -7,6 +7,9 @@ import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.ItemSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.ServerState
+import dev.wings.client.shared.Timer
 import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
@@ -56,8 +59,8 @@ object AutoTotem : Module(
         private set
         get() = enabled && field
 
-    private val clickTimer = CrystalTimer()
-    private val popGuard = CrystalTimer()
+    private val clickTimer = Timer()
+    private val popGuard = Timer()
     private var popTime: Long? = null
     private var reportedDeath = false
     private var frameHasTick = false
@@ -131,7 +134,7 @@ object AutoTotem : Module(
         // The new health arrives after the pop, so the old one would look safe.
         if (!popGuard.passed(AFTER_POP) || TotemDanger.isInDanger(self)) return AutoTotemItem.TOTEM
         val chosen = item.value
-        val safe = CrystalDamage.health(self) > health.value && self.fallDistance < TOTEM_FALL &&
+        val safe = Players.health(self) > health.value && self.fallDistance < TOTEM_FALL &&
             TotemInventory.has(self, itemFor(chosen))
         return TotemGappleBind.apply(self, if (safe) chosen else AutoTotemItem.TOTEM) ?: AutoTotemItem.TOTEM
     }
@@ -188,7 +191,7 @@ object AutoTotem : Module(
         val self = Minecraft.getInstance().player ?: return
         if (!enabled || reportedDeath || !self.offhandItem.`is`(Items.TOTEM_OF_UNDYING)) return
         val sincePop = System.currentTimeMillis() - (popTime ?: return)
-        val ping = CrystalConnection.ping(self)
+        val ping = ServerState.ping(self)
         if (ping <= sincePop) return
         val reason = Component.literal(" Possible death reasons: Damage override/Lag spike.*").withStyle {
             it.withHoverEvent(HoverEvent.ShowText(Component.literal("More info in the game log.")))

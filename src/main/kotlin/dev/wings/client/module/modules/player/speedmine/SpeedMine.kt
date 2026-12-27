@@ -2,7 +2,6 @@ package dev.wings.client.module.modules.player
 
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
-import dev.wings.client.module.modules.combat.CrystalPackets
 import dev.wings.client.module.setting.BlockListSetting
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
@@ -143,7 +142,6 @@ object SpeedMine : Module(
     // Called by the mixin after the server was told where we are and where we look.
     fun afterMove(self: LocalPlayer) {
         if (!enabled) return
-        CrystalPackets.release(self)
         SpeedMineTasks.endTick()
     }
 

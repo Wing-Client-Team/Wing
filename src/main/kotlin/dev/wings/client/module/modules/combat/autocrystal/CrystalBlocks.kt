@@ -1,35 +1,26 @@
 package dev.wings.client.module.modules.combat
 
 import dev.wings.client.module.modules.player.SpeedMine
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.MovementPrediction
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
 // Questions about the blocks crystals stand on.
 object CrystalBlocks {
-    private const val VIEW_DISTANCE = 128.0
-    private const val NEARBY = 16.0
-
     fun crystalOn(base: BlockPos): Vec3 = Vec3.atBottomCenterOf(base.above())
 
     fun isBase(level: ClientLevel, pos: BlockPos): Boolean {
         val state = level.getBlockState(pos)
         return state.`is`(Blocks.OBSIDIAN) || state.`is`(Blocks.BEDROCK)
-    }
-
-    // Everything that could be in the way of something near us.
-    fun entitiesNear(level: ClientLevel, self: LocalPlayer): List<Entity> {
-        return level.getEntities(null as Entity?, self.boundingBox.inflate(NEARBY)).toList()
     }
 
     // Whether there is room for a crystal. Crystals we can hit don't count, as they will be gone.
@@ -68,7 +59,7 @@ object CrystalBlocks {
 
     private fun isInTheWay(player: Player, space: AABB): Boolean {
         val fix = CrystalMisc.hitBoxFix.value && !isAtWall(player) && !CrystalMining.isActive()
-        val box = CrystalPrediction.serverBox(player).let { if (fix) it.inflate(0.0001, 0.0, 0.0001) else it }
+        val box = MovementPrediction.serverBox(player).let { if (fix) it.inflate(0.0001, 0.0, 0.0001) else it }
         if (box.intersects(space)) return true
         if (!CrystalExtrapolation.enabled) return false
         val ticks = CrystalExtrapolation.ticks.value.toInt()
@@ -95,38 +86,13 @@ object CrystalBlocks {
             }
             CrystalMultipoint.X8 -> sides.flatMap { x -> sides.flatMap { y -> sides.map { z -> Vec3(x, y, z) } } }
         }
-        return points.any { canSee(level, self, corner.add(it)) }
-    }
-
-    fun canSee(level: ClientLevel, self: LocalPlayer, point: Vec3): Boolean {
-        if (self.eyePosition.distanceTo(point) > VIEW_DISTANCE) return false
-        val hit = level.clip(
-            ClipContext(self.eyePosition, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self)
-        )
-        return hit.type == HitResult.Type.MISS || hit.blockPos == BlockPos.containing(point) || hit.location == point
+        return points.any { BlockPlacing.canSee(level, self, corner.add(it)) }
     }
 
     fun isInReach(level: ClientLevel, self: LocalPlayer, base: BlockPos): Boolean {
         val distance = self.eyePosition.distanceTo(Vec3.atCenterOf(base))
         if (distance > CrystalPlace.range.value) return false
-        if (CrystalPlace.strictDirection.value && facesTowards(level, self, base).isEmpty()) return false
+        if (CrystalPlace.strictDirection.value && BlockPlacing.facesTowards(level, self, base).isEmpty()) return false
         return distance <= CrystalPlace.wallRange.value || CrystalPlace.smartTrace.value || canSeeBlock(level, self, base)
-    }
-
-    // Sides of a block that we could click from where we stand.
-    fun facesTowards(level: ClientLevel, self: LocalPlayer, pos: BlockPos): List<Direction> {
-        val offset = self.eyePosition.subtract(Vec3.atCenterOf(pos))
-        return Direction.entries.filter { side ->
-            val towards = when (side) {
-                Direction.UP -> self.eyeY >= pos.y
-                Direction.DOWN -> self.eyeY <= pos.y
-                Direction.EAST -> offset.x > 0.5
-                Direction.WEST -> offset.x < -0.5
-                Direction.SOUTH -> offset.z > 0.5
-                Direction.NORTH -> offset.z < -0.5
-            }
-            val covered = level.getBlockState(pos.relative(side)).isSolidRender
-            towards && !covered && !(side == Direction.UP && pos.y >= level.maxY)
-        }
     }
 }

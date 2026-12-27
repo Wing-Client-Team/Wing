@@ -1,5 +1,9 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.ItemSwap
+import dev.wings.client.shared.ServerState
+import dev.wings.client.shared.Timer
 import dev.wings.mixin.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -22,9 +26,8 @@ object CrystalBreaker {
     private const val STUCK_HITS = 5
     private const val SWORD_TIME = 250.0
 
-    private val swordTimer = CrystalTimer()
+    private val swordTimer = Timer()
     private var swordSlot = -1
-    private var slotBeforeSword = -1
     private var swordTick = 0
 
     // The last entity to appear, unless it was a crystal.
@@ -49,13 +52,13 @@ object CrystalBreaker {
             return
         }
         val target = CrystalState.target ?: return
-        if (!CrystalBreak.enabled || CrystalSwap.isPenalized || CrystalConnection.isInvincible(self, target)) return
+        if (!CrystalBreak.enabled || CrystalSwap.isPenalized || CrystalRules.isInvincible(self, target)) return
         if (!CrystalState.hitTimer.passed(CrystalBreak.delay.value)) return
 
         // After an instant hit, the server needs a moment to tell us that the crystal is gone.
         val waits = CrystalBreak.await.value && CrystalBreak.instant.value != CrystalInstant.NONE &&
             !CrystalMining.isActive()
-        if (waits && !CrystalState.awaitTimer.passed(CrystalConnection.ping(self).toDouble())) return
+        if (waits && !CrystalState.awaitTimer.passed(ServerState.ping(self).toDouble())) return
 
         hit(level, self, findCrystal(level, self) ?: return)
     }
@@ -69,9 +72,9 @@ object CrystalBreaker {
         lastOtherId = -1
         val target = CrystalState.target ?: return
         if (!CrystalBreak.enabled || CrystalBreak.instant.value == CrystalInstant.NONE) return
-        if (CrystalSwap.isPenalized || CrystalConnection.isInvincible(self, target)) return
+        if (CrystalSwap.isPenalized || CrystalRules.isInvincible(self, target)) return
         if (CrystalBreak.await.value && CrystalMining.isActive()) return
-        if (!isInReach(self, entity.position(), CrystalBlocks.canSee(level, self, entity.position()))) return
+        if (!isInReach(self, entity.position(), BlockPlacing.canSee(level, self, entity.position()))) return
 
         val damage = CrystalDamage.at(entity.position(), target, target.boundingBox)
         val selfDamage = CrystalDamage.at(entity.position(), self, self.boundingBox)
@@ -140,7 +143,7 @@ object CrystalBreaker {
         CrystalState.hitsInARow = if (stuck) CrystalState.hitsInARow + 1 else 0
         CrystalState.lastHitId = crystal.id
         if (CrystalState.hitsInARow >= STUCK_HITS) CrystalState.stuckTimer.restart()
-        if (CrystalBreak.resync.value && CrystalConnection.isLagging()) return
+        if (CrystalBreak.resync.value && CrystalRules.isLagging()) return
 
         attack(self, crystal, visible = true)
         hitFutureCrystals(level, self, crystal.id)
@@ -156,10 +159,13 @@ object CrystalBreaker {
     private fun attack(self: LocalPlayer, crystal: EndCrystal, visible: Boolean) {
         swordTimer.restart()
         findSwordAgainstWeakness(self)?.let { sword ->
-            slotBeforeSword = self.inventory.selectedSlot
             swordSlot = sword
             swordTick = self.tickCount
-            CrystalSwap.select(self, sword)
+            if (CrystalBreak.weakness.value == CrystalWeakness.SILENT) {
+                ItemSwap.hold(self, this, sword)
+            } else {
+                ItemSwap.switchTo(self, sword)
+            }
         }
 
         (Minecraft.getInstance().gameMode as? MultiPlayerGameModeAccessor)?.`wing$ensureHasSentCarriedItem`()
@@ -179,8 +185,7 @@ object CrystalBreaker {
     // The server only counts the damage of a new item from the next tick on, so keep the sword until we are done.
     fun putSwordAway(self: LocalPlayer) {
         if (swordSlot == -1) return
-        val silent = CrystalBreak.weakness.value == CrystalWeakness.SILENT
-        if (silent && self.inventory.selectedSlot == swordSlot) CrystalSwap.select(self, slotBeforeSword)
+        if (CrystalBreak.weakness.value == CrystalWeakness.SILENT) ItemSwap.release(self, this) else ItemSwap.forget(this)
         swordSlot = -1
     }
 
@@ -194,19 +199,12 @@ object CrystalBreaker {
         return true
     }
 
-    // The slot the player had selected, even if there is a sword in the hand right now.
-    fun chosenSlot(self: LocalPlayer): Int {
-        val silent = CrystalBreak.weakness.value == CrystalWeakness.SILENT
-        val selected = self.inventory.selectedSlot
-        return if (silent && selected == swordSlot) slotBeforeSword else selected
-    }
-
     // With Weakness a bare hand deals no damage, and then the crystal doesn't explode.
     private fun findSwordAgainstWeakness(self: LocalPlayer): Int? {
         if (CrystalBreak.weakness.value == CrystalWeakness.NONE || !self.hasEffect(MobEffects.WEAKNESS)) return null
         val held = self.mainHandItem
         if (held.has(DataComponents.TOOL) || held.`is`(ItemTags.SWORDS)) return null
-        return CrystalSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) }
+        return ItemSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) }
     }
 
     // Entities are numbered in order, so the next crystal probably gets one of the next numbers.

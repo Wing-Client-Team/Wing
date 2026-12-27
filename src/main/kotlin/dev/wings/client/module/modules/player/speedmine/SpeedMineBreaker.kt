@@ -1,13 +1,14 @@
 package dev.wings.client.module.modules.player
 
-import dev.wings.client.module.modules.combat.CrystalBlocks
-import dev.wings.client.module.modules.combat.CrystalConnection
-import dev.wings.client.module.modules.combat.CrystalDamage
 import dev.wings.client.module.modules.combat.CrystalMining
-import dev.wings.client.module.modules.combat.CrystalPackets
-import dev.wings.client.module.modules.combat.CrystalRotation
-import dev.wings.client.module.modules.combat.CrystalSwap
-import dev.wings.client.module.modules.combat.CrystalTimer
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.ItemSwap
+import dev.wings.client.shared.PacketQueue
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.RotationPriority
+import dev.wings.client.shared.Rotations
+import dev.wings.client.shared.ServerState
+import dev.wings.client.shared.Timer
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -34,7 +35,7 @@ object SpeedMineBreaker {
 
     private var isLooking = false
     private var brokenPos: BlockPos? = null
-    private val brokenTimer = CrystalTimer()
+    private val brokenTimer = Timer()
     private var swapId = 0
 
     val isHoldingTool: Boolean
@@ -80,7 +81,7 @@ object SpeedMineBreaker {
 
     // The server has to know that we look at a block before we break it.
     private fun onceLooking(action: () -> Unit) {
-        if (isLooking) CrystalPackets.hold(action) else action()
+        if (isLooking) PacketQueue.hold(action) else action()
     }
 
     fun startTick() {
@@ -91,7 +92,7 @@ object SpeedMineBreaker {
     private fun finishSecond(level: ClientLevel, self: LocalPlayer): Boolean {
         val second = SpeedMineState.second ?: return false
         if (second.pos == SpeedMineState.target?.pos || second.progress < 1f) return false
-        if (CrystalDamage.health(self) <= TOTEM_HEALTH && self.mainHandItem.`is`(Items.TOTEM_OF_UNDYING)) return false
+        if (Players.health(self) <= TOTEM_HEALTH && self.mainHandItem.`is`(Items.TOTEM_OF_UNDYING)) return false
 
         lookAt(level, self, second.pos)
         onceLooking {
@@ -110,11 +111,11 @@ object SpeedMineBreaker {
     private fun holdForServer(self: LocalPlayer, slot: Int): (() -> Boolean)? {
         val hand = self.inventory.selectedSlot
         if (slot == hand || MineSwapGroup.usesInventory) return SpeedMineActions.hold(self, slot)
-        CrystalSwap.noticeSwitch()
+        ItemSwap.noticeSwitch()
         self.connection.send(ServerboundSetCarriedItemPacket(slot))
         return {
             self.connection.send(ServerboundSetCarriedItemPacket(hand))
-            CrystalSwap.noticeSwitch()
+            ItemSwap.noticeSwitch()
             SpeedMineActions.hold(self, hand)
             true
         }
@@ -164,8 +165,9 @@ object SpeedMineBreaker {
         val corner = Vec3.atLowerCornerOf(pos)
         val sides = listOf(0.05, 0.95)
         val points = sides.flatMap { x -> sides.flatMap { y -> sides.map { z -> corner.add(x, y, z) } } }
-        CrystalRotation.lookOnceAt(
-            points.firstOrNull { CrystalBlocks.canSee(level, self, it) } ?: Vec3.atCenterOf(pos)
+        Rotations.lookAt(
+            points.firstOrNull { BlockPlacing.canSee(level, self, it) } ?: Vec3.atCenterOf(pos),
+            RotationPriority.HIGH
         )
         isLooking = true
     }
@@ -179,7 +181,7 @@ object SpeedMineBreaker {
         if (hasCrystal) return false
         val hasPlayer = level.getEntitiesOfClass(Player::class.java, block.inflate(3.0))
             .any { it !== self && it.boundingBox.inflate(1.0, 0.0, 1.0).expandTowards(0.0, 1.0, 0.0).intersects(block) }
-        return hasPlayer && !SpeedMineState.breakTimer.passed(CrystalConnection.scaled(CRYSTAL_WAIT))
+        return hasPlayer && !SpeedMineState.breakTimer.passed(ServerState.scaled(CRYSTAL_WAIT))
     }
 
     private fun breakTarget(level: ClientLevel, self: LocalPlayer, target: MinedBlock) {
@@ -234,7 +236,7 @@ object SpeedMineBreaker {
         val id = ++swapId
         SpeedMineTasks.later(HOLD_TICKS) {
             if (id == swapId && self.inventory.getItem(hand).item !== item) {
-                CrystalSwap.exchange(self, slot, hand)
+                ItemSwap.exchange(self, slot, hand)
             }
         }
     }

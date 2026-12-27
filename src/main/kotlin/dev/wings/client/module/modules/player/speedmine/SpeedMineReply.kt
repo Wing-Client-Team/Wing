@@ -1,7 +1,7 @@
 package dev.wings.client.module.modules.player
 
-import dev.wings.client.module.modules.combat.CrystalConnection
-import dev.wings.client.module.modules.combat.CrystalTimer
+import dev.wings.client.shared.ServerState
+import dev.wings.client.shared.Timer
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -14,7 +14,7 @@ object SpeedMineReply {
     private const val PINGS = 15
     private const val TICK = 50.0
 
-    private val timer = CrystalTimer()
+    private val timer = Timer()
     private var waiting: BlockPos? = null
 
     fun start(pos: BlockPos) {
@@ -46,8 +46,8 @@ object SpeedMineReply {
     }
 
     private fun waitTime(self: LocalPlayer): Double {
-        val wait = maxOf(ceil(CrystalConnection.ping(self) * PINGS / TICK) * TICK, MIN_WAIT)
-        val scaled = if (SpeedMine.tpsSync.value) CrystalConnection.scaled(wait) else wait
+        val wait = maxOf(ceil(ServerState.ping(self) * PINGS / TICK) * TICK, MIN_WAIT)
+        val scaled = if (SpeedMine.tpsSync.value) ServerState.scaled(wait) else wait
         // The setting is in seconds.
         return scaled + MineRebreakGroup.instantDelay.value * 1000.0
     }

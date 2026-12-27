@@ -4,6 +4,10 @@ import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
 import dev.wings.client.module.modules.player.SpeedMine
 import dev.wings.client.module.modules.render.Freecam
+import dev.wings.client.shared.ItemSwap
+import dev.wings.client.shared.PacketQueue
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.Rotations
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
@@ -35,10 +39,8 @@ object AutoCrystal : Module(
         subModule(CrystalMisc)
         CrystalRenderer.initialize()
         LevelRenderEvents.START_MAIN.register { onFrame() }
-        ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
-            CrystalTargeting.forceSuicide.set(false)
-            CrystalConnection.reset()
-        }
+        ItemSwap.onSwitch { CrystalSwap.onSwitch() }
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> CrystalTargeting.forceSuicide.set(false) }
     }
 
     override fun onEnable() = resetState()
@@ -53,8 +55,6 @@ object AutoCrystal : Module(
 
     // Called by the mixin every tick, after the player moved and before the server is told.
     fun beforeSend(self: LocalPlayer) {
-        CrystalPackets.release(self)
-        CrystalConnection.tick(self)
         if (!enabled) return
         val level = Minecraft.getInstance().level ?: return
         if (level !== this.level) {
@@ -65,20 +65,16 @@ object AutoCrystal : Module(
 
         CrystalState.startTick()
         CrystalBreaker.startTick(self)
-        CrystalRotation.startTick()
-        CrystalSwap.tick(self)
         updateTarget(level, self)
-        if (CrystalRotation.takeYield() || shouldPause(self)) return
-        CrystalPackets.hold {
+        if (CrystalState.target == null) CrystalSwap.goBack(self)
+        if (Rotations.isReserved || shouldPause(self)) return
+        PacketQueue.hold {
             CrystalBreaker.tick(level, self)
             CrystalPlacer.tick(level, self)
         }
         CrystalRotation.tick()
-        if (!CrystalRotation.isTurning) CrystalPackets.release(self)
+        PacketQueue.release(self)
     }
-
-    // Called by the mixin once the server knows where we look.
-    fun afterSend(self: LocalPlayer) = CrystalPackets.release(self)
 
     private fun onFrame() {
         if (!enabled) return
@@ -121,7 +117,7 @@ object AutoCrystal : Module(
         if (CrystalPause.eating.value && self.isUsingItem) return true
         val mining = Minecraft.getInstance().gameMode?.isDestroying == true || SpeedMine.isMining()
         if (CrystalPause.mining.value && mining) return true
-        return !CrystalTargeting.forceSuicide.value && CrystalDamage.health(self) < CrystalPause.health.value
+        return !CrystalTargeting.forceSuicide.value && Players.health(self) < CrystalPause.health.value
     }
 
     private fun resetState() {
@@ -132,6 +128,6 @@ object AutoCrystal : Module(
         CrystalRotation.reset()
         CrystalRenderer.reset()
         CrystalPrediction.reset()
-        CrystalPackets.reset()
+        PacketQueue.clear()
     }
 }

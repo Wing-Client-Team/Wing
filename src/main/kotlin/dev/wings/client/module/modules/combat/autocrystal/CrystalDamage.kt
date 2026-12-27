@@ -1,119 +1,21 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.ExplosionDamage
 import net.minecraft.core.BlockPos
-import net.minecraft.world.Difficulty
-import net.minecraft.world.damagesource.CombatRules
-import net.minecraft.world.effect.MobEffects
-import net.minecraft.world.entity.EquipmentSlot
-import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.enchantment.Enchantments
-import net.minecraft.world.level.BlockGetter
-import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import net.minecraft.world.phys.shapes.Shapes
-import kotlin.math.floor
 
-// Works out what the server will deal when a crystal explodes.
+// What the server will deal when a crystal explodes, with the armor settings of Auto Crystal.
 object CrystalDamage {
-    // Explosions reach twice their power, and crystals have a power of 6.
-    private const val REACH = 12.0
-    private const val MAX_PROTECTION = 20
+    private val bestArmor: Boolean
+        get() = AutoCrystal.enabled && CrystalTargeting.assumeBestArmor.value
 
-    // Weaker blocks are blown away by the first crystals, so they don't count as cover.
-    private const val COVER_RESISTANCE = 600f
-
-    fun health(player: Player): Float = player.health + player.absorptionAmount
-
-    // Damage from a crystal at the given point. The base counts as solid even before it is placed,
-    // and the mined block as gone even before it breaks.
     fun at(crystal: Vec3, player: Player, box: AABB, base: BlockPos? = null, mined: BlockPos? = null): Float {
-        return damage(crystal, player, box) { exposure(player.level(), crystal, box, base, mined) }
+        return ExplosionDamage.at(crystal, player, box, ExplosionDamage.CRYSTAL_POWER, bestArmor, base, mined)
     }
 
-    // Damage with nothing in the way. Much faster, so use it to rule out spots.
-    fun possible(crystal: Vec3, player: Player, box: AABB): Float = damage(crystal, player, box) { 1.0 }
-
-    private inline fun damage(crystal: Vec3, player: Player, box: AABB, exposure: () -> Double): Float {
-        if (player.abilities.invulnerable) return 0f
-        val distance = box.bottomCenter.distanceTo(crystal) / REACH
-        if (distance > 1.0) return 0f
-        val impact = (1.0 - distance) * exposure()
-        val raw = ((impact * impact + impact) / 2.0 * 7.0 * REACH + 1.0).toFloat()
-        return afterArmor(player, scale(player.level().difficulty, raw))
-    }
-
-    // The part of the hitbox the explosion can see. Same grid of points as in ServerExplosion.
-    private fun exposure(level: Level, crystal: Vec3, box: AABB, base: BlockPos?, mined: BlockPos?): Double {
-        val stepX = 1.0 / (box.xsize * 2.0 + 1.0)
-        val stepY = 1.0 / (box.ysize * 2.0 + 1.0)
-        val stepZ = 1.0 / (box.zsize * 2.0 + 1.0)
-        val offsetX = (1.0 - floor(1.0 / stepX) * stepX) / 2.0
-        val offsetZ = (1.0 - floor(1.0 / stepZ) * stepZ) / 2.0
-        var seen = 0
-        var total = 0
-        var x = 0.0
-        while (x <= 1.0) {
-            var y = 0.0
-            while (y <= 1.0) {
-                var z = 0.0
-                while (z <= 1.0) {
-                    val point = Vec3(
-                        box.minX + box.xsize * x + offsetX, box.minY + box.ysize * y, box.minZ + box.zsize * z + offsetZ
-                    )
-                    if (!isCovered(level, point, crystal, base, mined)) seen++
-                    total++
-                    z += stepZ
-                }
-                y += stepY
-            }
-            x += stepX
-        }
-        return seen.toDouble() / total
-    }
-
-    private fun isCovered(level: Level, from: Vec3, to: Vec3, base: BlockPos?, mined: BlockPos?): Boolean {
-        return BlockGetter.traverseBlocks(from, to, Unit, { _, pos ->
-            val state = level.getBlockState(pos)
-            val shape = when {
-                pos == mined -> null
-                pos == base -> Shapes.block()
-                state.block.explosionResistance < COVER_RESISTANCE -> null
-                else -> state.getCollisionShape(level, pos)
-            }
-            if (shape?.clip(from, to, pos) != null) true else null
-        }, { false })
-    }
-
-    private fun scale(difficulty: Difficulty, damage: Float): Float = when (difficulty) {
-        Difficulty.PEACEFUL -> 0f
-        Difficulty.EASY -> minOf(damage / 2f + 1f, damage)
-        Difficulty.NORMAL -> damage
-        Difficulty.HARD -> damage * 1.5f
-    }
-
-    private fun afterArmor(player: Player, damage: Float): Float {
-        if (damage <= 0f) return 0f
-        val source = player.damageSources().explosion(null, null)
-        val toughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS).toFloat()
-        val afterArmor = CombatRules.getDamageAfterAbsorb(player, damage, source, player.armorValue.toFloat(), toughness)
-        val resistance = player.getEffect(MobEffects.RESISTANCE)?.let { it.amplifier + 1 } ?: 0
-        val afterEffects = afterArmor * (1f - 0.2f * resistance).coerceAtLeast(0f)
-        return CombatRules.getDamageAfterMagicAbsorb(afterEffects, protection(player).toFloat())
-    }
-
-    // The game only adds up enchantments on the server, so read them from the armor.
-    private fun protection(player: Player): Int {
-        if (AutoCrystal.enabled && CrystalTargeting.assumeBestArmor.value) return MAX_PROTECTION
-        return EquipmentSlot.entries.filter { it.isArmor }.sumOf { slot ->
-            player.getItemBySlot(slot).enchantments.entrySet().sumOf { entry ->
-                when {
-                    entry.key.`is`(Enchantments.PROTECTION) -> entry.intValue
-                    entry.key.`is`(Enchantments.BLAST_PROTECTION) -> 2 * entry.intValue
-                    else -> 0
-                }
-            }
-        }
+    fun possible(crystal: Vec3, player: Player, box: AABB): Float {
+        return ExplosionDamage.possible(crystal, player, box, ExplosionDamage.CRYSTAL_POWER, bestArmor)
     }
 }

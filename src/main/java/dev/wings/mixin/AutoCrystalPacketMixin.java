@@ -1,14 +1,11 @@
 package dev.wings.mixin;
 
 import dev.wings.client.module.modules.combat.AutoCrystal;
-import dev.wings.client.module.modules.combat.CrystalConnection;
 import dev.wings.client.module.modules.combat.CrystalState;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -39,15 +36,5 @@ public abstract class AutoCrystalPacketMixin {
         if (entity != null && packet.getEventId() == EntityEvent.DEATH) {
             CrystalState.INSTANCE.getDeadIds().add(entity.getId());
         }
-    }
-
-    @Inject(method = "handleSetTime", at = @At("RETURN"))
-    private void wing$autoCrystalTime(ClientboundSetTimePacket packet, CallbackInfo ci) {
-        CrystalConnection.INSTANCE.onTimePacket();
-    }
-
-    @Inject(method = "handleMovePlayer", at = @At("RETURN"))
-    private void wing$autoCrystalCorrection(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
-        CrystalConnection.INSTANCE.onCorrection();
     }
 }

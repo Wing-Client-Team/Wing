@@ -1,6 +1,6 @@
 package dev.wings.client.module.modules.player
 
-import dev.wings.client.module.modules.combat.CrystalConnection
+import dev.wings.client.shared.ServerState
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -16,7 +16,7 @@ object SpeedMineProgress {
 
     // Runs at the end of every tick.
     fun tick(level: ClientLevel, self: LocalPlayer) {
-        val lag = if (SpeedMine.tpsSync.value) CrystalConnection.speed.toFloat() else 1f
+        val lag = if (SpeedMine.tpsSync.value) ServerState.speed.toFloat() else 1f
         SpeedMineState.forgetFarShulkers(self)
         SpeedMineState.second?.let { countSecond(level, self, it, lag) }
         if (SpeedMineState.selected?.let { isOwnShulker(level, it) } == true) SpeedMineState.selected = null

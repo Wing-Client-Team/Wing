@@ -1,34 +1,19 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.Timer
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.player.Player
 
 // Measures how long ago something happened, in milliseconds.
-class CrystalTimer {
-    private var start: Long? = null
-
-    fun restart() {
-        start = System.nanoTime()
-    }
-
-    // Makes the timer count as finished.
-    fun clear() {
-        start = null
-    }
-
-    fun passed(milliseconds: Double): Boolean {
-        return (System.nanoTime() - (start ?: return true)) / 1_000_000.0 >= milliseconds
-    }
-}
-
 // What Auto Crystal remembers between ticks.
 object CrystalState {
-    val placeTimer = CrystalTimer()
-    val hitTimer = CrystalTimer()
-    val baseTimer = CrystalTimer()
-    val awaitTimer = CrystalTimer()
-    val stuckTimer = CrystalTimer()
-    val shulkerTimer = CrystalTimer()
+    val placeTimer = Timer()
+    val hitTimer = Timer()
+    val baseTimer = Timer()
+    val awaitTimer = Timer()
+    val stuckTimer = Timer()
+    val shulkerTimer = Timer()
 
     var target: Player? = null
     var spot: CrystalSpot? = null

@@ -1,5 +1,8 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.ItemSwap
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.ServerState
 import dev.wings.mixin.LocalPlayerAccessor
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -36,27 +39,19 @@ object AuraAttack {
     private const val SERVER_LIFT = 2.0
     private const val CLIENT_LIFT = 3.0
 
-    private var returnSlot = -1
-
-    // The sword we took out against Weakness, and the target we did that for.
-    private var swordSlot = -1
+    // The target we took a sword out for, against Weakness.
     private var swordTarget: Entity? = null
     private var liftsBeforeLanding = false
 
     fun reset() {
-        returnSlot = -1
-        swordSlot = -1
+        ItemSwap.forget(this)
         swordTarget = null
         liftsBeforeLanding = false
     }
 
     // Goes back to the item from before we switched for a target.
     fun swapBack(self: LocalPlayer) {
-        // Leave the hand alone if the player put our sword away.
-        val keepsSword = swordSlot == -1 || self.inventory.selectedSlot == swordSlot
-        if (returnSlot != -1 && keepsSword) CrystalSwap.select(self, returnSlot)
-        returnSlot = -1
-        swordSlot = -1
+        ItemSwap.release(self, this)
         swordTarget = null
     }
 
@@ -75,17 +70,15 @@ object AuraAttack {
         if (AutoCrystal.enabled && (holdsCrystals || CrystalMisc.autoSwap.value == CrystalSwapMode.NONE)) return
         if (self.isUsingItem && self.usedItemHand == InteractionHand.MAIN_HAND) return
 
-        // Auto Crystal may be holding its own sword right now, so look at what the player chose.
-        if (isStrongAgainstWeakness(self.inventory.getItem(CrystalBreaker.chosenSlot(self)))) {
+        // Another module may be holding a sword right now, so look at what the player chose.
+        if (isStrongAgainstWeakness(self.inventory.getItem(ItemSwap.chosenSlot(self)))) {
             swordTarget = target
             return
         }
         if (isStrongAgainstWeakness(self.mainHandItem)) return
-        val sword = CrystalSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) } ?: return
+        val sword = ItemSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) } ?: return
         swordTarget = target
-        swordSlot = sword
-        if (mode == CrystalWeakness.SILENT && returnSlot == -1) returnSlot = self.inventory.selectedSlot
-        CrystalSwap.select(self, sword)
+        if (mode == CrystalWeakness.SILENT) ItemSwap.hold(self, this, sword) else ItemSwap.switchTo(self, sword)
     }
 
     private fun isStrongAgainstWeakness(stack: ItemStack): Boolean {
@@ -94,12 +87,12 @@ object AuraAttack {
 
     fun isWeapon(self: LocalPlayer, stack: ItemStack): Boolean {
         return isSwordOrAxe(stack) || stack.`is`(Items.TRIDENT) || stack.`is`(Items.MACE) ||
-            (stack.`is`(ItemTags.PICKAXES) && CrystalSwap.findHotbar(self, ::isSwordOrAxe) == null)
+            (stack.`is`(ItemTags.PICKAXES) && ItemSwap.findHotbar(self, ::isSwordOrAxe) == null)
     }
 
     // From 0 to 1. With TPS Sync, the ticks the server is missing are taken off.
     fun charge(self: LocalPlayer): Float {
-        val missing = if (Aura.tpsSync.value) FULL_TICK_RATE * (1.0 - 1.0 / CrystalConnection.scaled(1.0)) else 0.0
+        val missing = if (Aura.tpsSync.value) FULL_TICK_RATE * (1.0 - 1.0 / ServerState.scaled(1.0)) else 0.0
         return self.getAttackStrengthScale((CHARGE_OFFSET - missing).toFloat())
     }
 
@@ -108,10 +101,10 @@ object AuraAttack {
         if (!isCharged(self, target) || !AuraTargeting.isInRange(self, target)) return null
         if (shouldWaitForCrit(self, target)) return null
 
-        val weapon = if (AuraWeapons.swaps) CrystalSwap.findHotbar(self, ::isSwordOrAxe) else null
+        val weapon = if (AuraWeapons.swaps) ItemSwap.findHotbar(self, ::isSwordOrAxe) else null
         if (AuraWeapons.swaps && weapon != self.inventory.selectedSlot && isBusy(self)) return null
 
-        val mace = findMace(self).takeIf { target !is LivingEntity || !AuraTargeting.isNaked(target) }
+        val mace = findMace(self).takeIf { target !is LivingEntity || !Players.isNaked(target) }
         // The server ignores normal hits with a spear.
         val used = self.inventory.getItem(mace ?: weapon ?: self.inventory.selectedSlot)
         if (used.has(DataComponents.PIERCING_WEAPON)) return null
@@ -177,21 +170,24 @@ object AuraAttack {
             }
             else -> Enchantments.BREACH
         }
-        val best = CrystalSwap.findHotbar(self) { it.`is`(Items.MACE) && has(it, enchantment) }
+        val best = ItemSwap.findHotbar(self) { it.`is`(Items.MACE) && has(it, enchantment) }
         if (best != null || mode != AuraMace.SMART || !isFalling) return best
-        return CrystalSwap.findHotbar(self) { it.`is`(Items.MACE) }
+        return ItemSwap.findHotbar(self) { it.`is`(Items.MACE) }
     }
 
     private fun hit(self: LocalPlayer, target: Entity, weapon: Int?, mace: Int?) {
         val previous = self.inventory.selectedSlot
         if (weapon != null && weapon != previous) {
-            if (AuraWeapons.swap.value == AuraSwap.SWAP_BACK && returnSlot == -1) returnSlot = previous
-            CrystalSwap.select(self, weapon)
+            when (AuraWeapons.swap.value) {
+                AuraSwap.SWAP_BACK -> ItemSwap.hold(self, this, weapon)
+                AuraSwap.SILENT -> ItemSwap.select(self, weapon)
+                else -> ItemSwap.switchTo(self, weapon)
+            }
         }
         // Sprinting hits are never critical.
         val sprints = self.isSprinting
         if (sprints) sendSprinting(self, false)
-        if (mace != null) CrystalSwap.select(self, mace)
+        if (mace != null) ItemSwap.select(self, mace)
 
         self.connection.send(ServerboundAttackPacket(target.id))
         self.connection.send(ServerboundPunchPacket.INSTANCE)
@@ -208,10 +204,10 @@ object AuraAttack {
 
         if (sprints) sendSprinting(self, true)
         if (AuraWeapons.isSilent) {
-            CrystalSwap.select(self, previous)
+            ItemSwap.select(self, previous)
         } else if (mace != null) {
             // The mace only has to be there for the hit. That way we keep the attack speed of the other item.
-            CrystalSwap.select(self, weapon ?: previous)
+            ItemSwap.select(self, weapon ?: previous)
         }
     }
 

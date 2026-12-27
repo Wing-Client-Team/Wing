@@ -5,9 +5,10 @@ import dev.wings.client.module.ModuleTags
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.RotationPriority
+import dev.wings.client.shared.Rotations
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 
 object Aura : Module(
@@ -56,15 +57,8 @@ object Aura : Module(
 
     // Called by the mixin every tick, instead of telling the server how we moved. Also runs while riding.
     fun onSend(self: LocalPlayer, send: Runnable) {
-        val yaw = self.yRot
-        val pitch = self.xRot
         val action = if (enabled && self.connection.hasClientLoaded()) tick(self) else null
         send.run()
-        if (target != null) {
-            self.yRot = yaw
-            self.xRot = pitch
-        }
-
         // The server has to see us turn and fall before we hit, or the hit isn't critical.
         // Switching items has to wait too, as Auto Crystal may have switched in packets it only sends now.
         action?.invoke()
@@ -85,19 +79,15 @@ object Aura : Module(
         if (target == null) return if (hasSearched) ({ AuraAttack.swapBack(self) }) else null
 
         if (AuraRotate.enabled && AuraRotate.limit.value * delay.value <= AuraAttack.charge(self)) {
-            AuraTargeting.rotationTo(self, target)?.let { (yaw, pitch) ->
-                // Take the short way round instead of jumping by a full turn.
-                self.yRot += Mth.wrapDegrees(yaw - self.yRot)
-                self.xRot = pitch
-            }
+            AuraTargeting.aimAt(self, target)?.let { Rotations.lookAt(it, RotationPriority.LOW) }
         }
         val hit = AuraAttack.prepare(self, target)
         return {
             AuraAttack.drawSwordAgainstWeakness(self, target)
             if (!hasAttacked && hit != null) {
-                // Auto Crystal may have turned us somewhere else, so ask it for the next tick instead of missing.
-                if (AuraRotate.enabled && !CrystalRotation.sawLookAt(self, target.boundingBox)) {
-                    CrystalRotation.yieldNextTick()
+                // Another module may have turned us somewhere else, so ask for the next tick instead of missing.
+                if (AuraRotate.enabled && Rotations.wasOverruled(self, target.boundingBox, RotationPriority.LOW)) {
+                    Rotations.reserveNextTick()
                 } else {
                     hit()
                 }

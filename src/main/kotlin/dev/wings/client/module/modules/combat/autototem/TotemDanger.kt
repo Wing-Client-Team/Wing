@@ -1,5 +1,8 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.MovementPrediction
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.Timer
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.item.Items
@@ -11,7 +14,7 @@ object TotemDanger {
     private const val REMEMBER = 750.0
     private const val TICKS_AHEAD = 5
 
-    private val timer = CrystalTimer()
+    private val timer = Timer()
 
     // A totem in the main hand saves us already.
     private fun isWatching(self: LocalPlayer): Boolean {
@@ -42,10 +45,10 @@ object TotemDanger {
     }
 
     // Where we will be in the next few ticks.
-    private fun boxes(self: LocalPlayer) = CrystalPrediction.predict(self).drop(1).take(TICKS_AHEAD).distinct()
+    private fun boxes(self: LocalPlayer) = MovementPrediction.predict(self).drop(1).take(TICKS_AHEAD).distinct()
 
     private fun isLethal(self: LocalPlayer, crystal: EndCrystal, boxes: List<AABB>): Boolean {
-        val health = CrystalDamage.health(self)
+        val health = Players.health(self)
         return boxes.any {
             val damage = CrystalDamage.at(crystal.position(), self, it)
             damage > 0f && damage >= health

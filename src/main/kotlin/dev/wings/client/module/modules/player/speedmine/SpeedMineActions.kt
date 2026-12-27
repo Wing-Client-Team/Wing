@@ -1,7 +1,7 @@
 package dev.wings.client.module.modules.player
 
-import dev.wings.client.module.modules.combat.CrystalBlocks
-import dev.wings.client.module.modules.combat.CrystalSwap
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.ItemSwap
 import dev.wings.mixin.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -16,7 +16,7 @@ import net.minecraft.world.InteractionHand
 // The things Speed Mine tells the server.
 object SpeedMineActions {
     fun face(level: ClientLevel, self: LocalPlayer, pos: BlockPos): Direction {
-        return CrystalBlocks.facesTowards(level, self, pos).firstOrNull() ?: Direction.UP
+        return BlockPlacing.facesTowards(level, self, pos).firstOrNull() ?: Direction.UP
     }
 
     fun send(level: ClientLevel, action: Action, pos: BlockPos, face: Direction, before: () -> Unit = {}) {
@@ -41,12 +41,12 @@ object SpeedMineActions {
         val hand = self.inventory.selectedSlot
         if (slot == hand) return { true }
         if (MineSwapGroup.usesInventory) {
-            if (!CrystalSwap.exchange(self, slot, hand)) return null
-            return { CrystalSwap.exchange(self, slot, hand) }
+            if (!ItemSwap.exchange(self, slot, hand)) return null
+            return { ItemSwap.exchange(self, slot, hand) }
         }
-        CrystalSwap.selectForOther(self, slot)
+        ItemSwap.selectLikePlayer(self, slot)
         return {
-            CrystalSwap.selectForOther(self, hand)
+            ItemSwap.selectLikePlayer(self, hand)
             true
         }
     }

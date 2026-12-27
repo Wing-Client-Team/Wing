@@ -1,6 +1,6 @@
 package dev.wings.client.module.modules.player
 
-import dev.wings.client.module.modules.combat.CrystalTimer
+import dev.wings.client.shared.Timer
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
@@ -16,10 +16,10 @@ object SpeedMineState {
     private const val MAX_SHULKERS = 200
     private const val SHULKER_RANGE = 128.0
 
-    val clickTimer = CrystalTimer()
-    val startTimer = CrystalTimer()
-    val instantTimer = CrystalTimer()
-    val breakTimer = CrystalTimer()
+    val clickTimer = Timer()
+    val startTimer = Timer()
+    val instantTimer = Timer()
+    val breakTimer = Timer()
 
     // The block we count the progress of.
     var target: MinedBlock? = null

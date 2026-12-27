@@ -5,6 +5,7 @@ import dev.wings.client.config.UiConfig
 import dev.wings.client.gui.ClickGuiManager
 import dev.wings.client.module.ModuleKeybinds
 import dev.wings.client.module.ModuleManager
+import dev.wings.client.shared.Shared
 import net.fabricmc.api.EnvType
 import net.fabricmc.loader.api.FabricLoader
 
@@ -19,6 +20,7 @@ class ClientInitializer {
 
         initialized = true
         UiConfig.initialize()
+        Shared.initialize()
         ModuleManager.initialize()
         ModuleKeybinds.initialize()
         ClickGuiManager.initialize()

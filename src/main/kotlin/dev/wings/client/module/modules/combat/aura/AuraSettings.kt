@@ -5,6 +5,7 @@ import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.ColorSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.Players
 
 enum class AuraSorting { DISTANCE, CROSSHAIR, HEALTH }
 

@@ -3,6 +3,7 @@ package dev.wings.client.module.modules.combat
 import dev.wings.client.module.Module
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.Players
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.tags.ItemTags
@@ -51,7 +52,7 @@ object TotemGappleBind : Module(
         if (!enabled || !minecraft.options.keyUse.isDown || minecraft.gui.screen() != null) return false
         if (AutoTotem.item.value == AutoTotemItem.GAPPLE) return false
         val held = self.mainHandItem
-        val healthy = CrystalDamage.health(self) > safe.value || held.`is`(Items.TOTEM_OF_UNDYING)
+        val healthy = Players.health(self) > safe.value || held.`is`(Items.TOTEM_OF_UNDYING)
         // Asking for apples we don't have would stop us from switching to a totem.
         return healthy && matches(held) && TotemInventory.has(self, AutoTotem.itemFor(AutoTotemItem.GAPPLE))
     }

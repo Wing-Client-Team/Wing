@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.Timer
 import net.minecraft.network.Connection
 import net.minecraft.network.protocol.Packet
 import net.minecraft.world.entity.EntityEvent
@@ -18,7 +19,7 @@ object TotemInstant {
         val slot: Int
     )
 
-    private class State(val click: Click, val sentFor: CrystalTimer? = null)
+    private class State(val click: Click, val sentFor: Timer? = null)
 
     private val state = AtomicReference<State?>()
 
@@ -56,7 +57,7 @@ object TotemInstant {
         if (event != EntityEvent.PROTECTED_FROM_DEATH) return
         val current = state.get() ?: return
         if (current.sentFor != null || current.click.selfId != entityId) return
-        val sent = State(current.click, CrystalTimer().apply { restart() })
+        val sent = State(current.click, Timer().apply { restart() })
         if (state.compareAndSet(current, sent)) current.click.packets.forEach(current.click.connection::send)
     }
 }

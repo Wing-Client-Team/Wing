@@ -1,22 +1,18 @@
 package dev.wings.client.module.modules.combat
 
 import dev.wings.client.module.modules.player.SpeedMine
-import dev.wings.mixin.MultiPlayerGameModeAccessor
-import net.minecraft.client.Minecraft
+import dev.wings.client.shared.ItemSwap
+import dev.wings.client.shared.Timer
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.player.Inventory
-import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.item.Item
-import net.minecraft.world.item.ItemStack
 
 // Gets items into the main hand and puts them back.
 object CrystalSwap {
     private const val TICK = 50.0
 
-    private val manualTimer = CrystalTimer()
-    private val delayTimer = CrystalTimer()
-    private var lastSlot = -1
-    private var returnSlot = -1
+    private val manualTimer = Timer()
+    private val delayTimer = Timer()
     private var resting = false
 
     // Whether the player switched items too recently to place or hit.
@@ -26,20 +22,14 @@ object CrystalSwap {
     fun reset() {
         manualTimer.clear()
         delayTimer.restart()
-        lastSlot = -1
-        returnSlot = -1
+        ItemSwap.forget(this)
         resting = false
     }
 
-    // Our own switches update lastSlot, so any other change came from the player.
-    fun tick(self: LocalPlayer) {
-        val slot = self.inventory.selectedSlot
-        if (lastSlot != -1 && slot != lastSlot) {
-            manualTimer.restart()
-            delayTimer.restart()
-            returnSlot = -1
-        }
-        lastSlot = slot
+    // Called whenever the player switches items.
+    fun onSwitch() {
+        manualTimer.restart()
+        delayTimer.restart()
     }
 
     // Some silent switches need a break. Returns true if this tick is one.
@@ -83,32 +73,11 @@ object CrystalSwap {
 
     // Goes back to the item from before Normal switched.
     fun goBack(self: LocalPlayer) {
-        if (returnSlot == -1) return
-        if (CrystalMisc.autoSwap.value == CrystalSwapMode.NORMAL && CrystalMisc.swapBack.value) select(self, returnSlot)
-        returnSlot = -1
-    }
-
-    fun findHotbar(self: LocalPlayer, matches: (ItemStack) -> Boolean): Int? {
-        return (0 until Inventory.getSelectionSize()).firstOrNull { matches(self.inventory.getItem(it)) }
-    }
-
-    // Tells the server right away, as it may only look at our item once per tick.
-    fun select(self: LocalPlayer, slot: Int) {
-        self.inventory.selectedSlot = slot
-        lastSlot = slot
-        (Minecraft.getInstance().gameMode as? MultiPlayerGameModeAccessor)?.`wing$ensureHasSentCarriedItem`()
-    }
-
-    // For other modules. Swap Delay and Swap Penalty treat it like a switch by the player.
-    fun selectForOther(self: LocalPlayer, slot: Int) {
-        if (slot != self.inventory.selectedSlot) noticeSwitch()
-        select(self, slot)
-    }
-
-    // For switches that only the server is told about.
-    fun noticeSwitch() {
-        manualTimer.restart()
-        delayTimer.restart()
+        if (CrystalMisc.autoSwap.value == CrystalSwapMode.NORMAL && CrystalMisc.swapBack.value) {
+            ItemSwap.release(self, this)
+        } else {
+            ItemSwap.forget(this)
+        }
     }
 
     private fun usesInventory(): Boolean {
@@ -117,14 +86,13 @@ object CrystalSwap {
     }
 
     private fun find(self: LocalPlayer, item: Item, slots: Int): Int? {
-        return (0 until slots).firstOrNull { self.inventory.getItem(it).`is`(item) }
+        return ItemSwap.find(self, slots) { it.`is`(item) }
     }
 
     private fun switchForGood(self: LocalPlayer, item: Item): (() -> Unit)? {
         if (!delayTimer.passed(CrystalMisc.swapDelay.value * TICK)) return null
         val slot = find(self, item, Inventory.getSelectionSize()) ?: return null
-        if (returnSlot == -1) returnSlot = CrystalBreaker.chosenSlot(self)
-        select(self, slot)
+        ItemSwap.hold(self, this, slot)
         return {}
     }
 
@@ -136,20 +104,20 @@ object CrystalSwap {
         if (mode == CrystalSilentMode.NORMAL || (mode == CrystalSilentMode.PICK && hotbar != null)) {
             if (hotbar == null) return null
             if (silent && mode == CrystalSilentMode.NORMAL) SpeedMine.onCrystalSwitch()
-            select(self, hotbar)
+            ItemSwap.select(self, hotbar)
             return {
-                select(self, previous)
+                ItemSwap.select(self, previous)
                 resting = CrystalMisc.strictTiming.value
             }
         }
 
         val slot = find(self, item, Inventory.INVENTORY_SIZE) ?: return null
         val hand = if (mode == CrystalSilentMode.PICK) self.inventory.suitableHotbarSlot else previous
-        if (!exchange(self, slot, hand)) return null
-        select(self, hand)
+        if (!ItemSwap.exchange(self, slot, hand)) return null
+        ItemSwap.select(self, hand)
         return {
-            exchange(self, slot, hand)
-            select(self, previous)
+            ItemSwap.exchange(self, slot, hand)
+            ItemSwap.select(self, previous)
             resting = mode == CrystalSilentMode.ALTERNATIVE || CrystalMisc.strictTiming.value
         }
     }
@@ -158,22 +126,11 @@ object CrystalSwap {
     private fun exchangeWhileMining(self: LocalPlayer, item: Item): (() -> Unit)? {
         val slot = find(self, item, Inventory.INVENTORY_SIZE) ?: return null
         val hand = self.inventory.selectedSlot
-        if (!exchange(self, slot, hand)) return null
+        if (!ItemSwap.exchange(self, slot, hand)) return null
         CrystalMining.waitForBlock = true
         return {
-            exchange(self, slot, hand)
+            ItemSwap.exchange(self, slot, hand)
             resting = true
         }
-    }
-
-    // Same as pressing a number key over a slot of the inventory.
-    fun exchange(self: LocalPlayer, slot: Int, hotbar: Int): Boolean {
-        val menu = self.inventoryMenu
-        if (self.containerMenu !== menu || !menu.carried.isEmpty) return false
-        val menuSlot = if (slot < Inventory.getSelectionSize()) slot + 36 else slot
-        Minecraft.getInstance().gameMode?.handleContainerInput(
-            menu.containerId, menuSlot, hotbar, ContainerInput.SWAP, self
-        )
-        return true
     }
 }

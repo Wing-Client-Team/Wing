@@ -1,11 +1,13 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.Friends
+import dev.wings.client.shared.Players
+import dev.wings.client.shared.Timer
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.AgeableMob
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.NeutralMob
 import net.minecraft.world.entity.animal.dolphin.Dolphin
@@ -37,13 +39,12 @@ object AuraTargeting {
     private const val EXTRA_RANGE = 0.5
     private const val ANGER_TIME = 1000.0
     private const val NOT_LIVING_HEALTH = 2f
-    private val ARMOR = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)
     private val ATTACKING_POSES = setOf(
         PiglinArmPose.CROSSBOW_CHARGE, PiglinArmPose.CROSSBOW_HOLD, PiglinArmPose.ATTACKING_WITH_MELEE_WEAPON
     )
 
     // When each zombified piglin was last seen attacking.
-    private val angerTimers = WeakHashMap<Entity, CrystalTimer>()
+    private val angerTimers = WeakHashMap<Entity, Timer>()
 
     fun find(self: LocalPlayer): Entity? {
         val level = self.level() as? ClientLevel ?: return null
@@ -61,7 +62,7 @@ object AuraTargeting {
     }
 
     fun health(entity: Entity): Float {
-        return if (entity is LivingEntity) entity.health + entity.absorptionAmount else NOT_LIVING_HEALTH
+        return if (entity is LivingEntity) Players.health(entity) else NOT_LIVING_HEALTH
     }
 
     // Measured from our eyes to the closest point of the hit box.
@@ -76,24 +77,25 @@ object AuraTargeting {
         }
     }
 
-    // Yaw and pitch towards the closest point of the hit box, or null if we are inside of it.
+    // The closest point of the hit box, or null if we are inside of it.
     // This uses our exact eye position, as that is where the server thinks we are.
-    fun rotationTo(self: LocalPlayer, entity: Entity): Pair<Float, Float>? {
-        val eye = self.eyePosition
-        val direction = closestPoint(eye, entity.boundingBox).subtract(eye)
-        if (direction == Vec3.ZERO) return null
+    fun aimAt(self: LocalPlayer, entity: Entity): Vec3? {
+        return closestPoint(self.eyePosition, entity.boundingBox).takeIf { it != self.eyePosition }
+    }
+
+    // Yaw and pitch towards that point.
+    private fun rotationTo(self: LocalPlayer, entity: Entity): Pair<Float, Float>? {
+        val direction = aimAt(self, entity)?.subtract(self.eyePosition) ?: return null
         val yaw = Math.toDegrees(atan2(direction.z, direction.x)).toFloat() - 90f
         val pitch = -Math.toDegrees(atan2(direction.y, direction.horizontalDistance())).toFloat()
         return yaw to pitch
     }
 
-    fun isNaked(entity: LivingEntity): Boolean = ARMOR.all { entity.getItemBySlot(it).isEmpty }
-
     private fun isWanted(self: LocalPlayer, entity: Entity): Boolean {
         if (entity === self || entity is ThrownExperienceBottle || !entity.isAlive) return false
         if (entity is Player) {
-            return AuraTargets.players.value && !CrystalRules.isFriend(self, entity) &&
-                !(AuraTargets.ignoreNakeds.value && isNaked(entity))
+            return AuraTargets.players.value && !Friends.isFriend(entity) &&
+                !(AuraTargets.ignoreNakeds.value && Players.isNaked(entity))
         }
         return (AuraTargets.animals.value && isAnimal(entity)) ||
             (AuraTargets.hostiles.value && isHostile(entity)) ||
@@ -117,7 +119,7 @@ object AuraTargeting {
 
     // They lower their arms between hits, so remember it for a moment.
     private fun isAttacking(piglin: ZombifiedPiglin): Boolean {
-        if (piglin.isAggressive) angerTimers.getOrPut(piglin) { CrystalTimer() }.restart()
+        if (piglin.isAggressive) angerTimers.getOrPut(piglin) { Timer() }.restart()
         return angerTimers[piglin]?.passed(ANGER_TIME) == false
     }
 

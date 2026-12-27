@@ -1,12 +1,11 @@
 package dev.wings.client.module.modules.player
 
+import dev.wings.client.shared.BoxRenderer
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
-import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.gizmos.Gizmos
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -72,10 +71,8 @@ object SpeedMineRenderer {
         val box = if (shape.isEmpty) AABB(BlockPos.ZERO) else resize(shape.bounds(), progress)
         val fill = color(MineRenderGroup.fill.value, progress, MineRenderGroup.fillOpacity.value * opacity)
         val outline = color(MineRenderGroup.outline.value, progress, MineRenderGroup.outlineOpacity.value * opacity)
-
-        val lineWidth = Minecraft.getInstance().window.appropriateLineWidth * MineRenderGroup.lineWidth.value.toFloat()
-        // On top of everything, as the box can be inside the block.
-        Gizmos.cuboid(box.move(pos), GizmoStyle.strokeAndFill(outline, lineWidth, fill)).setAlwaysOnTop()
+        // Through walls, as the box can be inside the block.
+        BoxRenderer.draw(box.move(pos), fill, outline, MineRenderGroup.lineWidth.value)
     }
 
     private fun resize(box: AABB, progress: Double): AABB {
@@ -90,11 +87,10 @@ object SpeedMineRenderer {
     }
 
     private fun color(custom: Int, progress: Double, opacityPercent: Double): Int {
-        val alpha = (opacityPercent / 100.0 * 255.0).roundToInt().coerceIn(0, 255)
-        if (MineRenderGroup.color.value == MineColor.CUSTOM) return (alpha shl 24) or custom
+        if (MineRenderGroup.color.value == MineColor.CUSTOM) return BoxRenderer.color(custom, opacityPercent)
         val done = ((progress - GREEN_FROM) / (1.0 - GREEN_FROM)).coerceAtLeast(0.0)
         val red = ((BRIGHTNESS - done).coerceAtLeast(0.0) * 255.0).roundToInt()
         val green = (BRIGHTNESS * done * 255.0).roundToInt()
-        return (alpha shl 24) or (red shl 16) or (green shl 8)
+        return BoxRenderer.color((red shl 16) or (green shl 8), opacityPercent)
     }
 }
