@@ -2,14 +2,13 @@ package dev.wings.client.module.modules.combat
 
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.Players
+import dev.wings.client.shared.ServerMovement
 import dev.wings.client.shared.ServerState
-import dev.wings.mixin.LocalPlayerAccessor
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
 import net.minecraft.network.protocol.game.ServerboundPunchPacket
 import net.minecraft.resources.ResourceKey
 import net.minecraft.tags.ItemTags
@@ -184,25 +183,15 @@ object AuraAttack {
                 else -> ItemSwap.switchTo(self, weapon)
             }
         }
-        // Sprinting hits are never critical.
-        val sprints = self.isSprinting
-        if (sprints) sendSprinting(self, false)
-        if (mace != null) ItemSwap.select(self, mace)
-
-        self.connection.send(ServerboundAttackPacket(target.id))
-        self.connection.send(ServerboundPunchPacket.INSTANCE)
-        val usesOffhand = target is EndCrystal && self.offhandItem.`is`(Items.END_CRYSTAL)
-        val hand = if (usesOffhand) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
-        self.swing(hand, self.getItemInHand(hand).attackAnimation, false)
-        // Only our own hits count for this. Auto Crystal and mining make the server start over too, but if we waited
-        // for that, we would never hit while they are busy.
-        self.resetAttackStrengthTicker()
-        // Only now, as the server forgets how far we fell when we move up.
-        if (mace != null && AuraWeapons.lagBack.value) {
-            liftsBeforeLanding = has(self.inventory.getItem(mace), Enchantments.DENSITY)
+        ServerMovement.withoutSprinting(self) {
+            if (mace != null) ItemSwap.select(self, mace)
+            attack(self, target)
+            // Only now, as the server forgets how far we fell when we move up.
+            if (mace != null && AuraWeapons.lagBack.value) {
+                liftsBeforeLanding = has(self.inventory.getItem(mace), Enchantments.DENSITY)
+            }
         }
 
-        if (sprints) sendSprinting(self, true)
         if (AuraWeapons.isSilent) {
             ItemSwap.select(self, previous)
         } else if (mace != null) {
@@ -211,17 +200,15 @@ object AuraAttack {
         }
     }
 
-    // Skips what the server already knows.
-    private fun sendSprinting(self: LocalPlayer, sprinting: Boolean) {
-        val known = self as LocalPlayerAccessor
-        if (known.`wing$wasSprinting`() == sprinting) return
-        val action = if (sprinting) {
-            ServerboundPlayerCommandPacket.Action.START_SPRINTING
-        } else {
-            ServerboundPlayerCommandPacket.Action.STOP_SPRINTING
-        }
-        self.connection.send(ServerboundPlayerCommandPacket(self, action))
-        known.`wing$setWasSprinting`(sprinting)
+    private fun attack(self: LocalPlayer, target: Entity) {
+        self.connection.send(ServerboundAttackPacket(target.id))
+        self.connection.send(ServerboundPunchPacket.INSTANCE)
+        val usesOffhand = target is EndCrystal && self.offhandItem.`is`(Items.END_CRYSTAL)
+        val hand = if (usesOffhand) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
+        self.swing(hand, self.getItemInHand(hand).attackAnimation, false)
+        // Only our own hits count for this. Auto Crystal and mining make the server start over too, but if we waited
+        // for that, we would never hit while they are busy.
+        self.resetAttackStrengthTicker()
     }
 
     private fun isSwordOrAxe(stack: ItemStack): Boolean = stack.`is`(ItemTags.SWORDS) || stack.`is`(ItemTags.AXES)

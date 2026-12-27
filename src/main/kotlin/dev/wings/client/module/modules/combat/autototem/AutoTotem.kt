@@ -7,6 +7,7 @@ import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.ItemSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.InventoryClicks
 import dev.wings.client.shared.Players
 import dev.wings.client.shared.ServerState
 import dev.wings.client.shared.Timer
@@ -66,6 +67,7 @@ object AutoTotem : Module(
     private var frameHasTick = false
 
     init {
+        InventoryClicks.addGuard { !TotemInstant.isWaiting() && TotemInstant.withdraw() }
         subModule(TotemGappleBind)
     }
 

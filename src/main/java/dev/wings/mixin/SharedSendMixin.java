@@ -1,6 +1,7 @@
 package dev.wings.mixin;
 
 import dev.wings.client.shared.PacketQueue;
+import dev.wings.client.shared.ServerMovement;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.protocol.Packet;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,6 +15,8 @@ public abstract class SharedSendMixin {
     private void wing$holdPacket(Packet<?> packet, CallbackInfo ci) {
         if (PacketQueue.INSTANCE.keep(packet)) {
             ci.cancel();
+        } else {
+            ServerMovement.INSTANCE.onSent(packet);
         }
     }
 }

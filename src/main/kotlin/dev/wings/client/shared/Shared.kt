@@ -5,11 +5,20 @@ import net.minecraft.client.player.LocalPlayer
 
 // Runs the parts modules share, before and after all modules.
 object Shared {
+    private val afterSend = mutableListOf<(LocalPlayer) -> Unit>()
+
+    // Called every tick right after the server was told where we are, once held packets are sent too.
+    fun onAfterSend(listener: (LocalPlayer) -> Unit) {
+        afterSend += listener
+    }
+
     fun initialize() {
         Friends.initialize()
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             ServerState.reset()
             ItemSwap.reset()
+            ServerMovement.reset()
+            InventoryClicks.reset()
         }
     }
 
@@ -22,10 +31,16 @@ object Shared {
     }
 
     // Called by the mixin around telling the server where we are and where we look.
-    fun beforeSend(self: LocalPlayer) = Rotations.beforeSend(self)
+    fun beforeSend(self: LocalPlayer) {
+        Rotations.beforeSend(self)
+        ServerMovement.beforeSend(self)
+    }
 
     fun afterSend(self: LocalPlayer) {
         Rotations.afterSend(self)
         PacketQueue.release(self)
+        InventoryClicks.afterSend(self)
+        ServerMovement.afterSend()
+        afterSend.forEach { it(self) }
     }
 }
