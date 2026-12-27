@@ -2,6 +2,7 @@ package dev.wings.client.module
 
 import dev.wings.client.module.modules.combat.Aura
 import dev.wings.client.module.modules.combat.AutoCrystal
+import dev.wings.client.module.modules.combat.AutoTotem
 import dev.wings.client.module.modules.movement.AutoSneak
 import dev.wings.client.module.modules.movement.ElytraFly
 import dev.wings.client.module.modules.movement.Sprint
@@ -33,6 +34,7 @@ object ModuleRegistery {
         register(AutoCrystal)
         register(SpeedMine)
         register(Aura)
+        register(AutoTotem)
     }
 
     fun register(module: Module) {

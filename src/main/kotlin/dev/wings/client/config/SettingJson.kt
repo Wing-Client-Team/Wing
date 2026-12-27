@@ -8,6 +8,7 @@ import dev.wings.client.module.setting.BlockListSetting
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.ColorSetting
 import dev.wings.client.module.setting.EnumSetting
+import dev.wings.client.module.setting.ItemSetting
 import dev.wings.client.module.setting.KeybindSetting
 import dev.wings.client.module.setting.NumberSetting
 import dev.wings.client.module.setting.Setting
@@ -49,6 +50,7 @@ internal object SettingJson {
             is NumberSetting -> setting.set(primitive.asDouble)
             is EnumSetting<*> -> setting.setByName(primitive.asString)
             is BlockListSetting -> setting.setByIds(primitive.asString)
+            is ItemSetting -> setting.set(primitive.asString)
         }
     }
 

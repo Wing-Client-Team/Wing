@@ -117,6 +117,7 @@ object AutoCrystal : Module(
         if (!self.isAlive || self.isSpectator || self.isSleeping || Freecam.isActive()) return true
         if (SpeedMine.isHoldingTool) return true
         if (!CrystalRules.isTarget(self, CrystalState.target)) return true
+        if (AutoTotem.isSwitching) return true
         if (CrystalPause.eating.value && self.isUsingItem) return true
         val mining = Minecraft.getInstance().gameMode?.isDestroying == true || SpeedMine.isMining()
         if (CrystalPause.mining.value && mining) return true

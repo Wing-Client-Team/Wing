@@ -60,7 +60,7 @@ object CrystalPrediction {
 
     private fun motion(player: Player): Vec3 = player.position().subtract(player.xo, player.yo, player.zo)
 
-    private fun predict(player: Player): List<AABB> {
+    fun predict(player: Player): List<AABB> {
         val motion = motion(player)
         val speed = motion.horizontalDistance()
         val moving = speed >= STANDING_SPEED
