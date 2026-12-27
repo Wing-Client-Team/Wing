@@ -37,28 +37,59 @@ object AuraAttack {
     private const val CLIENT_LIFT = 3.0
 
     private var returnSlot = -1
+
+    // The sword we took out against Weakness, and the target we did that for.
+    private var swordSlot = -1
+    private var swordTarget: Entity? = null
     private var liftsBeforeLanding = false
 
     fun reset() {
         returnSlot = -1
+        swordSlot = -1
+        swordTarget = null
         liftsBeforeLanding = false
     }
 
     // Goes back to the item from before we switched for a target.
     fun swapBack(self: LocalPlayer) {
-        if (returnSlot != -1) CrystalSwap.select(self, returnSlot)
+        // Leave the hand alone if the player put our sword away.
+        val keepsSword = swordSlot == -1 || self.inventory.selectedSlot == swordSlot
+        if (returnSlot != -1 && keepsSword) CrystalSwap.select(self, returnSlot)
         returnSlot = -1
+        swordSlot = -1
+        swordTarget = null
     }
 
     // Follows the Weakness setting of Auto Crystal. A new item only deals its damage from the next tick on,
-    // so Silent keeps the sword until the target is gone.
-    fun drawSwordAgainstWeakness(self: LocalPlayer) {
+    // so Silent keeps the sword until the target is gone. Only happens once per target, so the player can switch away.
+    fun drawSwordAgainstWeakness(self: LocalPlayer, target: Entity) {
         val mode = CrystalBreak.weakness.value
-        if (mode == CrystalWeakness.NONE || !self.hasEffect(MobEffects.WEAKNESS) || self.isUsingItem) return
-        if (self.mainHandItem.has(DataComponents.TOOL) || self.mainHandItem.`is`(ItemTags.SWORDS)) return
+        if (mode == CrystalWeakness.NONE || !self.hasEffect(MobEffects.WEAKNESS)) {
+            swordTarget = null
+            return
+        }
+        // Weapon already takes out something that works, unless that is Silent.
+        if (target === swordTarget || (AuraWeapons.swaps && !AuraWeapons.isSilent)) return
+        // Don't take crystals away from Auto Crystal. Without Auto Swap, it can only place what is in the hand.
+        val holdsCrystals = self.mainHandItem.`is`(Items.END_CRYSTAL)
+        if (AutoCrystal.enabled && (holdsCrystals || CrystalMisc.autoSwap.value == CrystalSwapMode.NONE)) return
+        if (self.isUsingItem && self.usedItemHand == InteractionHand.MAIN_HAND) return
+
+        // Auto Crystal may be holding its own sword right now, so look at what the player chose.
+        if (isStrongAgainstWeakness(self.inventory.getItem(CrystalBreaker.chosenSlot(self)))) {
+            swordTarget = target
+            return
+        }
+        if (isStrongAgainstWeakness(self.mainHandItem)) return
         val sword = CrystalSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) } ?: return
-        if (mode == CrystalWeakness.SILENT) returnSlot = self.inventory.selectedSlot
+        swordTarget = target
+        swordSlot = sword
+        if (mode == CrystalWeakness.SILENT && returnSlot == -1) returnSlot = self.inventory.selectedSlot
         CrystalSwap.select(self, sword)
+    }
+
+    private fun isStrongAgainstWeakness(stack: ItemStack): Boolean {
+        return stack.has(DataComponents.TOOL) || stack.`is`(ItemTags.SWORDS)
     }
 
     fun isWeapon(self: LocalPlayer, stack: ItemStack): Boolean {
@@ -81,9 +112,9 @@ object AuraAttack {
         if (AuraWeapons.swaps && weapon != self.inventory.selectedSlot && isBusy(self)) return null
 
         val mace = findMace(self).takeIf { target !is LivingEntity || !AuraTargeting.isNaked(target) }
-        if (mace != null && AuraWeapons.lagBack.value) {
-            liftsBeforeLanding = has(self.inventory.getItem(mace), Enchantments.DENSITY)
-        }
+        // The server ignores normal hits with a spear.
+        val used = self.inventory.getItem(mace ?: weapon ?: self.inventory.selectedSlot)
+        if (used.has(DataComponents.PIERCING_WEAPON)) return null
         return { hit(self, target, weapon, mace) }
     }
 
@@ -154,7 +185,7 @@ object AuraAttack {
     private fun hit(self: LocalPlayer, target: Entity, weapon: Int?, mace: Int?) {
         val previous = self.inventory.selectedSlot
         if (weapon != null && weapon != previous) {
-            if (AuraWeapons.swap.value == AuraSwap.SWAP_BACK) returnSlot = previous
+            if (AuraWeapons.swap.value == AuraSwap.SWAP_BACK && returnSlot == -1) returnSlot = previous
             CrystalSwap.select(self, weapon)
         }
         // Sprinting hits are never critical.
@@ -167,6 +198,13 @@ object AuraAttack {
         val usesOffhand = target is EndCrystal && self.offhandItem.`is`(Items.END_CRYSTAL)
         val hand = if (usesOffhand) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
         self.swing(hand, self.getItemInHand(hand).attackAnimation, false)
+        // Only our own hits count for this. Auto Crystal and mining make the server start over too, but if we waited
+        // for that, we would never hit while they are busy.
+        self.resetAttackStrengthTicker()
+        // Only now, as the server forgets how far we fell when we move up.
+        if (mace != null && AuraWeapons.lagBack.value) {
+            liftsBeforeLanding = has(self.inventory.getItem(mace), Enchantments.DENSITY)
+        }
 
         if (sprints) sendSprinting(self, true)
         if (AuraWeapons.isSilent) {

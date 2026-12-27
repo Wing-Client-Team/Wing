@@ -1,14 +1,10 @@
 package dev.wings.client.module.modules.combat
 
-import com.mojang.blaze3d.vertex.PoseStack
-import dev.wings.client.module.modules.render.BlockSelectionRenderer
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.SubmitNodeCollector
-import net.minecraft.client.renderer.rendertype.RenderTypes
+import net.minecraft.gizmos.GizmoStyle
+import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.Vec3
-import net.minecraft.world.phys.shapes.Shapes
 import kotlin.math.roundToInt
 
 // Draws a box around the target that fades in and out.
@@ -22,10 +18,8 @@ object AuraRenderer {
     private var startTime = 0L
 
     fun initialize() {
-        LevelRenderEvents.COLLECT_SUBMITS.register { context ->
-            if (Aura.enabled && AuraRender.enabled) {
-                render(context.poseStack(), context.submitNodeCollector(), context.levelState().cameraRenderState.pos)
-            }
+        LevelRenderEvents.COLLECT_SUBMITS.register {
+            if (Aura.enabled && AuraRender.enabled) render()
         }
     }
 
@@ -36,7 +30,7 @@ object AuraRenderer {
         startTime = 0L
     }
 
-    private fun render(poses: PoseStack, collector: SubmitNodeCollector, camera: Vec3) {
+    private fun render() {
         val target = Aura.target
         if ((target != null) != visible) {
             startOpacity = opacity()
@@ -52,18 +46,12 @@ object AuraRenderer {
         }
 
         val partialTick = Minecraft.getInstance().deltaTracker.getGameTimeDeltaPartialTick(false).toDouble()
-        val position = entity.oldPosition().lerp(entity.position(), partialTick).subtract(camera)
-        val box = entity.boundingBox.move(entity.position().scale(-1.0))
-        poses.pushPose()
-        poses.translate(position.x, position.y, position.z)
+        val offset = entity.oldPosition().lerp(entity.position(), partialTick).subtract(entity.position())
         val fill = color(AuraRender.fill.value, AuraRender.fillOpacity.value * opacity)
-        collector.submitCustomGeometry(poses, RenderTypes.debugFilledBox()) { pose, consumer ->
-            BlockSelectionRenderer.addFilledBox(pose, consumer, box, fill)
-        }
         val outline = color(AuraRender.outline.value, AuraRender.outlineOpacity.value * opacity)
         val width = Minecraft.getInstance().window.appropriateLineWidth * AuraRender.lineWidth.value.toFloat()
-        collector.submitShapeOutline(poses, Shapes.create(box), RenderTypes.linesTranslucent(), outline, width, true)
-        poses.popPose()
+        // Also visible through walls.
+        Gizmos.cuboid(entity.boundingBox.move(offset), GizmoStyle.strokeAndFill(outline, width, fill)).setAlwaysOnTop()
     }
 
     private fun opacity(): Double {

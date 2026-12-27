@@ -36,8 +36,8 @@ object Aura : Module(
     var groundTicks = 0
         private set
 
-    // Whether something else, like Auto Crystal, already hit this tick. The server only counts one hit.
-    private var hasPunched = false
+    // Whether something else, like Auto Crystal, already attacked this tick. We share one attack per tick.
+    private var hasAttacked = false
 
     init {
         subModule(AuraRotate)
@@ -68,14 +68,13 @@ object Aura : Module(
         // The server has to see us turn and fall before we hit, or the hit isn't critical.
         // Switching items has to wait too, as Auto Crystal may have switched in packets it only sends now.
         action?.invoke()
-        hasPunched = false
+        hasAttacked = false
         groundTicks = if (self.onGround()) groundTicks + 1 else 0
     }
 
-    // Called by the mixin. The server starts to charge the next hit after every punch, no matter who sent it.
-    fun onPunch() {
-        hasPunched = true
-        if (enabled) Minecraft.getInstance().player?.resetAttackStrengthTicker()
+    // Called by the mixin. Mining only punches, so that doesn't count.
+    fun onAttack() {
+        hasAttacked = true
     }
 
     // Returns what to do once the server knows how we moved.
@@ -94,8 +93,8 @@ object Aura : Module(
         }
         val hit = AuraAttack.prepare(self, target)
         return {
-            AuraAttack.drawSwordAgainstWeakness(self)
-            if (!hasPunched) hit?.invoke()
+            AuraAttack.drawSwordAgainstWeakness(self, target)
+            if (!hasAttacked) hit?.invoke()
         }
     }
 
@@ -113,7 +112,7 @@ object Aura : Module(
 
     private fun resetState() {
         target = null
-        hasPunched = false
+        hasAttacked = false
         AuraAttack.reset()
         AuraRenderer.reset()
         AuraBaritone.setPaused(false)
