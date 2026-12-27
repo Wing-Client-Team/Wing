@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
@@ -7,6 +8,8 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
+import net.minecraft.network.HashedStack
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
 import net.minecraft.world.InteractionHand
@@ -43,7 +46,7 @@ object TotemInventory {
         return slots.indices.firstOrNull { slots[it].container === self.inventory && slots[it].containerSlot == index }
     }
 
-    private fun source(self: LocalPlayer, item: Item): Int? {
+    fun source(self: LocalPlayer, item: Item): Int? {
         val screen = Minecraft.getInstance().gui.screen()
         // An open chest or shulker box is used first.
         val opened = if (screen is ContainerScreen || screen is ShulkerBoxScreen) {
@@ -71,7 +74,7 @@ object TotemInventory {
         if (sprinting) send(self, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING)
         // Put down whatever is on the mouse.
         if (!menu.carried.isEmpty) {
-            (0 until Inventory.INVENTORY_SIZE).firstOrNull { self.inventory.getItem(it).isEmpty }
+            (Inventory.INVENTORY_SIZE - 1 downTo 0).firstOrNull { self.inventory.getItem(it).isEmpty }
                 ?.let { menuSlot(self, it) }
                 ?.let { click(self, it, 0, ContainerInput.PICKUP) }
         }
@@ -100,6 +103,31 @@ object TotemInventory {
             minecraft.gameMode?.useItem(self, InteractionHand.OFF_HAND)
         }
         return clicked
+    }
+
+    // The same swap and closing as moveToOffhand, as packets that can be sent from another thread.
+    // Only right while a totem is in the offhand, as it claims what the slots hold once that one is gone.
+    fun popClick(self: LocalPlayer, slot: Int): TotemInstant.Click {
+        val menu = self.inventoryMenu
+        val hashes = self.connection.decoratedHashOpsGenenerator()
+        val changed = Int2ObjectOpenHashMap<HashedStack>()
+        changed.put(slot, HashedStack.EMPTY)
+        changed.put(OFFHAND_SLOT, HashedStack.create(menu.slots[slot].item, hashes))
+        val swap = ServerboundContainerClickPacket(
+            menu.containerId, menu.stateId, slot.toShort(), OFFHAND_BUTTON.toByte(), ContainerInput.SWAP,
+            changed, HashedStack.EMPTY
+        )
+        val screen = Minecraft.getInstance().gui.screen()
+        val close = if (screen !is AbstractContainerScreen<*>) ServerboundContainerClosePacket(menu.containerId) else null
+        return TotemInstant.Click(self.id, self.connection.connection, listOfNotNull(swap, close), menu.containerId, slot)
+    }
+
+    // Catches our side up with a swap the network thread has sent.
+    fun applySent(self: LocalPlayer, slot: Int) {
+        val menu = self.containerMenu
+        val source = menu.slots[slot]
+        lastSource = if (source.container === self.inventory) source.containerSlot else -1
+        menu.clicked(slot, OFFHAND_BUTTON, ContainerInput.SWAP, self)
     }
 
     private fun click(self: LocalPlayer, slot: Int, button: Int, input: ContainerInput) {

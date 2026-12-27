@@ -18,6 +18,7 @@
     "ElytraFlyInputMixin",
     "ElytraFlyMoveMixin",
     "ElytraFlyPacketMixin",
+    "EntityEventPacketAccessor",
     "FreecamCameraMixin",
     "FreecamEntityMixin",
     "FreecamGameModeMixin",

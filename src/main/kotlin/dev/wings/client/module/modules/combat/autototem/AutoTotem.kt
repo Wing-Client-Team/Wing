@@ -7,6 +7,7 @@ import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.ItemSetting
 import dev.wings.client.module.setting.NumberSetting
+import net.minecraft.ChatFormatting
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.ContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
@@ -30,6 +31,7 @@ object AutoTotem : Module(
 ) {
     private const val ADAPTIVE = 2.0
     private const val TOTEM_FALL = 16.0
+    private const val AFTER_POP = 750.0
 
     val item = setting(
         EnumSetting("Item", AutoTotemItem.TOTEM, AutoTotemItem.entries, "What to hold while you are safe.")
@@ -55,6 +57,7 @@ object AutoTotem : Module(
         get() = enabled && field
 
     private val clickTimer = CrystalTimer()
+    private val popGuard = CrystalTimer()
     private var popTime: Long? = null
     private var reportedDeath = false
     private var frameHasTick = false
@@ -69,6 +72,8 @@ object AutoTotem : Module(
 
     private fun reset() {
         TotemInventory.forget()
+        TotemInstant.drop()
+        popGuard.clear()
         isSwitching = false
     }
 
@@ -84,12 +89,30 @@ object AutoTotem : Module(
         isSwitching = false
         frameHasTick = hasTick
         if (!enabled) return
-        val self = Minecraft.getInstance().player ?: return
+        val self = Minecraft.getInstance().player
         // The server ignores clicks from the dead and from spectators.
-        if (Minecraft.getInstance().level == null || !self.isAlive || self.isSpectator) return
+        if (self == null || Minecraft.getInstance().level == null || !self.isAlive || self.isSpectator) {
+            TotemInstant.drop()
+            return
+        }
         reportedDeath = false
         TotemDanger.scan(self)
-        if (mayAct(self) && clickTimer.passed(delay.value)) switch(self)
+        // A totem was already clicked in for a pop we have yet to handle.
+        if (TotemInstant.isWaiting()) return
+        val clicked = mayAct(self) && clickTimer.passed(delay.value) && switch(self)
+        // After a click the slots have only just changed, so the next one is picked a frame later.
+        TotemInstant.offer(if (clicked) null else nextPopClick(self))
+    }
+
+    // The click for the network thread to send if a totem pops before our next frame.
+    private fun nextPopClick(self: LocalPlayer): TotemInstant.Click? {
+        val menu = self.inventoryMenu
+        // Only the plain inventory, as other screens can change under us. Sprinting needs extra packets.
+        if (!modern.value || !mayAct(self) || isForcingSuicide() || self.containerMenu !== menu) return null
+        if (!menu.carried.isEmpty || self.isSprinting || self.mainHandItem.`is`(Items.TOTEM_OF_UNDYING)) return null
+        if (!self.offhandItem.`is`(Items.TOTEM_OF_UNDYING)) return null
+        val slot = TotemInventory.source(self, Items.TOTEM_OF_UNDYING) ?: return null
+        return TotemInventory.popClick(self, slot)
     }
 
     // Stays out of the way while Force Suicide wants us dead, and in screens old servers don't allow.
@@ -105,34 +128,51 @@ object AutoTotem : Module(
 
     private fun wanted(self: LocalPlayer): AutoTotemItem {
         if (isForcingSuicide() && item.value != AutoTotemItem.TOTEM) return AutoTotemItem.CRYSTAL
-        if (TotemDanger.isInDanger(self)) return AutoTotemItem.TOTEM
+        // Unlike Mio: the new health arrives after the pop, so the old one would look safe.
+        if (!popGuard.passed(AFTER_POP) || TotemDanger.isInDanger(self)) return AutoTotemItem.TOTEM
         val chosen = item.value
         val safe = CrystalDamage.health(self) > health.value && self.fallDistance < TOTEM_FALL &&
             TotemInventory.has(self, itemFor(chosen))
         return TotemGappleBind.apply(self, if (safe) chosen else AutoTotemItem.TOTEM) ?: AutoTotemItem.TOTEM
     }
 
-    private fun switch(self: LocalPlayer) {
-        val wantedItem = itemFor(wanted(self)) ?: return
-        if (self.offhandItem.`is`(wantedItem)) return
+    // Returns true if we clicked.
+    private fun switch(self: LocalPlayer): Boolean {
+        val wantedItem = itemFor(wanted(self)) ?: return false
+        if (self.offhandItem.`is`(wantedItem)) return false
         val storage = Minecraft.getInstance().gui.screen().let { it is ContainerScreen || it is ShulkerBoxScreen }
-        if (storage && !containers.value) return
-        if (TotemInventory.moveToOffhand(self, wantedItem, frameHasTick)) {
-            clickTimer.restart()
-            isSwitching = true
-        }
+        if (storage && !containers.value || !TotemInstant.withdraw()) return false
+        if (!TotemInventory.moveToOffhand(self, wantedItem, frameHasTick)) return false
+        switched()
+        return true
+    }
+
+    private fun switched() {
+        clickTimer.restart()
+        isSwitching = true
     }
 
     // Called by the mixin when the server says a totem popped. The next one goes in right away.
     fun onTotemPop(entity: Entity) {
         val self = Minecraft.getInstance().player ?: return
-        if (!enabled || entity !== self || !mayAct(self)) return
+        if (entity !== self) return
+        // A click already sent has to be applied here too, even if we were turned off meanwhile.
+        val sent = TotemInstant.take()?.takeIf { it.selfId == self.id }
+        if (sent == null && (!enabled || !mayAct(self))) return
         // The server only tells us about the used totem later.
         if (!self.mainHandItem.`is`(Items.TOTEM_OF_UNDYING) && self.offhandItem.`is`(Items.TOTEM_OF_UNDYING)) {
             self.offhandItem.shrink(1)
         }
         popTime = System.currentTimeMillis()
-        switch(self)
+        popGuard.restart()
+        if (sent == null) {
+            switch(self)
+            return
+        }
+        // The server ignores a click for a screen that has closed, so we ignore it too.
+        if (sent.containerId != self.containerMenu.containerId) return
+        TotemInventory.applySent(self, sent.slot)
+        switched()
     }
 
     // Called by the mixin as soon as the server tells us about a new entity.
@@ -153,8 +193,9 @@ object AutoTotem : Module(
         val reason = Component.literal(" Possible death reasons: Damage override/Lag spike.*").withStyle {
             it.withHoverEvent(HoverEvent.ShowText(Component.literal("More info in the game log.")))
         }
-        val times = Component.literal("[!] Since last pop: ${sincePop}ms. Latency: ${ping}ms.")
-        self.sendSystemMessage(times.append(reason))
+        val message = Component.literal("[!] ").withStyle(ChatFormatting.YELLOW)
+        val times = Component.literal("Since last pop: ${sincePop}ms. Latency: ${ping}ms.").withStyle(ChatFormatting.WHITE)
+        self.sendSystemMessage(message.append(times.append(reason)))
         Wing.logger.info(
             "*Death was most likely caused by you taking damage before the server receives the update slot " +
                 "packet, making you die holding a totem client-side."

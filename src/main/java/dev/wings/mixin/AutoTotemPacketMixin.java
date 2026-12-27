@@ -1,6 +1,8 @@
 package dev.wings.mixin;
 
 import dev.wings.client.module.modules.combat.AutoTotem;
+import dev.wings.client.module.modules.combat.TotemInstant;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -19,6 +21,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class AutoTotemPacketMixin {
     @Shadow
     private ClientLevel level;
+
+    // HEAD is first reached on the network thread, before the packet is queued for the client thread.
+    @Inject(method = "handleEntityEvent", at = @At("HEAD"))
+    private void wing$autoTotemInstant(ClientboundEntityEventPacket packet, CallbackInfo ci) {
+        if (!Minecraft.getInstance().isSameThread()) {
+            int entityId = ((EntityEventPacketAccessor) packet).wing$entityId();
+            TotemInstant.INSTANCE.onEvent(entityId, packet.getEventId());
+        }
+    }
 
     @Inject(method = "handleEntityEvent", at = @At("RETURN"))
     private void wing$autoTotemPop(ClientboundEntityEventPacket packet, CallbackInfo ci) {

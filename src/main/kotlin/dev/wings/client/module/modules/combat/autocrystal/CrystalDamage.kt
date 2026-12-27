@@ -105,7 +105,7 @@ object CrystalDamage {
 
     // The game only adds up enchantments on the server, so read them from the armor.
     private fun protection(player: Player): Int {
-        if (CrystalTargeting.assumeBestArmor.value) return MAX_PROTECTION
+        if (AutoCrystal.enabled && CrystalTargeting.assumeBestArmor.value) return MAX_PROTECTION
         return EquipmentSlot.entries.filter { it.isArmor }.sumOf { slot ->
             player.getItemBySlot(slot).enchantments.entrySet().sumOf { entry ->
                 when {
