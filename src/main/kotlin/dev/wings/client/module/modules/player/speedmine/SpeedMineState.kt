@@ -1,7 +1,9 @@
 package dev.wings.client.module.modules.player
 
 import dev.wings.client.module.modules.combat.CrystalTimer
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
+import net.minecraft.world.phys.Vec3
 
 // A block and how much of it is mined, from 0 to 1.
 class MinedBlock(val pos: BlockPos) {
@@ -12,6 +14,7 @@ class MinedBlock(val pos: BlockPos) {
 // Everything Speed Mine remembers between ticks.
 object SpeedMineState {
     private const val MAX_SHULKERS = 200
+    private const val SHULKER_RANGE = 128.0
 
     val clickTimer = CrystalTimer()
     val startTimer = CrystalTimer()
@@ -42,6 +45,11 @@ object SpeedMineState {
     fun addShulker(pos: BlockPos) {
         ownShulkers.add(pos)
         if (ownShulkers.size > MAX_SHULKERS) ownShulkers.remove(ownShulkers.first())
+    }
+
+    // We don't hear about changes to blocks that are far away.
+    fun forgetFarShulkers(self: LocalPlayer) {
+        ownShulkers.removeIf { self.eyePosition.distanceTo(Vec3.atCenterOf(it)) > SHULKER_RANGE }
     }
 
     fun clearTarget() {

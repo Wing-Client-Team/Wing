@@ -7,6 +7,7 @@ import dev.wings.client.module.setting.BlockListSetting
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.NumberSetting
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -54,6 +55,7 @@ object SpeedMine : Module(
         subModule(MineRotateGroup)
         subModule(MineRenderGroup)
         SpeedMineRenderer.initialize()
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> SpeedMineState.ownShulkers.clear() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             clear()
             SpeedMineState.ownShulkers.clear()
@@ -167,8 +169,11 @@ object SpeedMine : Module(
 
     private fun startAgain(level: ClientLevel, self: LocalPlayer) {
         SpeedMineState.isCounting = true
-        val pos = SpeedMineState.target?.pos ?: return
-        if (swing.value) SpeedMineActions.swing(self)
+        val pos = SpeedMineState.target?.pos
+        // Otherwise the next click on a block would be ignored.
+        if (pos == null || !SpeedMineTools.canBreak(level, self, pos)) SpeedMineState.crystalSwitched = false
+        if (pos == null) return
+        if (swing.value) SpeedMineActions.sendSwing(self)
         if (SpeedMineTools.canBreak(level, self, pos)) {
             SpeedMineActions.reset(level, self)
             SpeedMineClick.click(level, self, pos, forced = true)

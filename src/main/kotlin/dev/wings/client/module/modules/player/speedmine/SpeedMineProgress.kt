@@ -17,6 +17,7 @@ object SpeedMineProgress {
     // Runs at the end of every tick.
     fun tick(level: ClientLevel, self: LocalPlayer) {
         val lag = if (SpeedMine.tpsSync.value) CrystalConnection.speed.toFloat() else 1f
+        SpeedMineState.forgetFarShulkers(self)
         SpeedMineState.second?.let { countSecond(level, self, it, lag) }
         if (SpeedMineState.selected?.let { isOwnShulker(level, it) } == true) SpeedMineState.selected = null
         if (!SpeedMineState.isCounting) return
@@ -42,7 +43,7 @@ object SpeedMineProgress {
         }
         val slot = SpeedMineTools.fastestSlot(self, state)
         second.lastProgress = second.progress
-        second.progress += SpeedMineTools.progressPerTick(level, self, second.pos, slot) * lag
+        second.progress += SpeedMineTools.progressPerTick(level, self, second.pos, slot, willHold = true) * lag
     }
 
     private fun mineAgain(level: ClientLevel, self: LocalPlayer) {
@@ -62,11 +63,11 @@ object SpeedMineProgress {
         // Not while the block is gone, so we still know the right tool in the tick it is placed again.
         val slot = SpeedMineTools.fastestSlot(self, state)
         SpeedMineState.toolSlot = slot
-        SpeedMineState.perTick = SpeedMineTools.progressPerTick(level, self, target.pos, slot)
+        SpeedMineState.perTick = SpeedMineTools.progressPerTick(level, self, target.pos, slot) * lag
         val history = SpeedMineState.groundHistory
         if (MineRebreakGroup.mode.value == MineRebreak.FAST && history.isNotEmpty()) {
             for (onGround in history) {
-                target.progress += SpeedMineTools.progressPerTick(level, self, target.pos, slot, onGround)
+                target.progress += SpeedMineTools.progressPerTick(level, self, target.pos, slot, onGround) * lag
             }
             history.clear()
             target.lastProgress = target.progress
@@ -76,7 +77,7 @@ object SpeedMineProgress {
                 return
             }
         }
-        target.progress += SpeedMineState.perTick * lag
+        target.progress += SpeedMineState.perTick
     }
 
     private fun whileGone(level: ClientLevel, self: LocalPlayer) {

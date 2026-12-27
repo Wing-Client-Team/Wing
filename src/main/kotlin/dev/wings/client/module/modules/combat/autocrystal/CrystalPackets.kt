@@ -9,7 +9,10 @@ object CrystalPackets {
     private val held = mutableListOf<Packet<*>>()
     private var isHolding = false
 
-    fun reset() = held.clear()
+    // Speed Mine acts first, so its packets may already be here when Auto Crystal starts.
+    fun reset() {
+        if (!CrystalRotation.isUrgent) held.clear()
+    }
 
     // Everything the action sends is kept back.
     fun hold(action: () -> Unit) {

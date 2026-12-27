@@ -29,7 +29,10 @@ object SpeedMineReply {
 
     // Called by the mixin.
     fun onBlockUpdate(pos: BlockPos, state: BlockState) {
-        if (pos == waiting && state.isAir) clear()
+        if (!state.isAir) return
+        if (pos == waiting) clear()
+        // Whoever places a shulker box here next, it may not be ours.
+        SpeedMineState.ownShulkers.remove(pos)
     }
 
     fun isOverdue(level: ClientLevel, self: LocalPlayer): Boolean {

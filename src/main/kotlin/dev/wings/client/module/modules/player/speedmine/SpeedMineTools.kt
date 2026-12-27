@@ -27,16 +27,17 @@ object SpeedMineTools {
         return (listOf(held) + (0 until slots)).maxBy { toolSpeed(self.inventory.getItem(it), state, true) }
     }
 
-    // How much of the block gets mined in a tick, from 0 to 1.
+    // How much of the block gets mined in a tick, from 0 to 1. Efficiency always counts if we will hold the tool.
     fun progressPerTick(
-        level: ClientLevel, self: LocalPlayer, pos: BlockPos, slot: Int, onGround: Boolean = self.onGround()
+        level: ClientLevel, self: LocalPlayer, pos: BlockPos, slot: Int,
+        onGround: Boolean = self.onGround(), willHold: Boolean = false
     ): Float {
         val state = level.getBlockState(pos)
         val hardness = state.getDestroySpeed(level, pos)
         if (hardness < 0f) return 0f
         val stack = self.inventory.getItem(slot)
         val tooLate = MineSwapGroup.isSilent && MineSwapGroup.efficiency.value == MineEfficiency.SLOW &&
-            slot != self.inventory.selectedSlot
+            slot != self.inventory.selectedSlot && !willHold
         val speed = toolSpeed(stack, state, !tooLate) * playerSpeed(self, onGround)
         val isRightTool = !state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state)
         return speed / hardness / if (isRightTool) 30f else 100f

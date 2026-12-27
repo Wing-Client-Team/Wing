@@ -79,7 +79,7 @@ object SpeedMineClick {
         }
         if (SpeedMine.extraBreak.value && SpeedMineState.second == null) SpeedMineState.second = MinedBlock(pos)
         if (isInstant) {
-            if (swap == MineSwap.SILENT) putBack()
+            if (swap == MineSwap.SILENT) { val _ = putBack() }
             clickTimer.clear()
         }
         SpeedMineActions.swing(self)

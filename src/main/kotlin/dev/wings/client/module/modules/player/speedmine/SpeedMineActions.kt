@@ -29,26 +29,33 @@ object SpeedMineActions {
 
     fun swing(self: LocalPlayer) {
         self.swing(InteractionHand.MAIN_HAND, self.mainHandItem.attackAnimation, false)
-        self.connection.send(ServerboundPunchPacket.INSTANCE)
+        sendSwing(self)
     }
 
+    // The player doesn't see this swing.
+    fun sendSwing(self: LocalPlayer) = self.connection.send(ServerboundPunchPacket.INSTANCE)
+
     // Puts the item of that slot into our hand. Returns how to undo it, or null if that isn't possible.
-    fun hold(self: LocalPlayer, slot: Int): (() -> Unit)? {
+    // Undoing returns false if it has to be tried again later.
+    fun hold(self: LocalPlayer, slot: Int): (() -> Boolean)? {
         val hand = self.inventory.selectedSlot
-        if (slot == hand) return {}
+        if (slot == hand) return { true }
         if (MineSwapGroup.usesInventory) {
             if (!CrystalSwap.exchange(self, slot, hand)) return null
             return { CrystalSwap.exchange(self, slot, hand) }
         }
         CrystalSwap.selectForOther(self, slot)
-        return { CrystalSwap.selectForOther(self, hand) }
+        return {
+            CrystalSwap.selectForOther(self, hand)
+            true
+        }
     }
 
     // Stops mining and tells the server.
     fun reset(level: ClientLevel, self: LocalPlayer) {
         SpeedMineState.target?.let {
             send(level, Action.ABORT_DESTROY_BLOCK, it.pos, face(level, self, it.pos))
-            swing(self)
+            sendSwing(self)
             val gameMode = Minecraft.getInstance().gameMode
             if (gameMode != null) {
                 val accessor = gameMode as MultiPlayerGameModeAccessor

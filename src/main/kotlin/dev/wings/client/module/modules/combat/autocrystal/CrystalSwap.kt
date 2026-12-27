@@ -101,11 +101,14 @@ object CrystalSwap {
 
     // For other modules. Swap Delay and Swap Penalty treat it like a switch by the player.
     fun selectForOther(self: LocalPlayer, slot: Int) {
-        if (slot != self.inventory.selectedSlot) {
-            manualTimer.restart()
-            delayTimer.restart()
-        }
+        if (slot != self.inventory.selectedSlot) noticeSwitch()
         select(self, slot)
+    }
+
+    // For switches that only the server is told about.
+    fun noticeSwitch() {
+        manualTimer.restart()
+        delayTimer.restart()
     }
 
     private fun usesInventory(): Boolean {
@@ -132,7 +135,7 @@ object CrystalSwap {
         val hotbar = find(self, item, Inventory.getSelectionSize())
         if (mode == CrystalSilentMode.NORMAL || (mode == CrystalSilentMode.PICK && hotbar != null)) {
             if (hotbar == null) return null
-            if (silent) SpeedMine.onCrystalSwitch()
+            if (silent && mode == CrystalSilentMode.NORMAL) SpeedMine.onCrystalSwitch()
             select(self, hotbar)
             return {
                 select(self, previous)

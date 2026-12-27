@@ -30,7 +30,7 @@ object SpeedMineBreaker {
     private const val JUST_BROKEN = 150.0
 
     // While this is set, we hold the tool until the server has noticed it.
-    private var letGo: (() -> Unit)? = null
+    private var letGo: (() -> Boolean)? = null
 
     private var isLooking = false
     private var brokenPos: BlockPos? = null
@@ -51,8 +51,12 @@ object SpeedMineBreaker {
 
     fun letGoOfTool() {
         val action = letGo ?: return
-        letGo = null
-        action()
+        if (action()) {
+            letGo = null
+        } else {
+            // We can't move items while a chest is open.
+            SpeedMineTasks.later(0) { if (letGo === action) letGoOfTool() }
+        }
     }
 
     // Runs every tick, after the player moved and before the server is told.
@@ -103,17 +107,20 @@ object SpeedMineBreaker {
     }
 
     // Same as SpeedMineActions.hold, but the player doesn't see the slot change.
-    private fun holdForServer(self: LocalPlayer, slot: Int): (() -> Unit)? {
+    private fun holdForServer(self: LocalPlayer, slot: Int): (() -> Boolean)? {
         val hand = self.inventory.selectedSlot
         if (slot == hand || MineSwapGroup.usesInventory) return SpeedMineActions.hold(self, slot)
+        CrystalSwap.noticeSwitch()
         self.connection.send(ServerboundSetCarriedItemPacket(slot))
         return {
             self.connection.send(ServerboundSetCarriedItemPacket(hand))
+            CrystalSwap.noticeSwitch()
             SpeedMineActions.hold(self, hand)
+            true
         }
     }
 
-    private fun keepTool(putBack: () -> Unit) {
+    private fun keepTool(putBack: () -> Boolean) {
         letGo = putBack
         SpeedMineTasks.later(HOLD_TICKS) { if (letGo === putBack) letGoOfTool() }
     }
@@ -136,7 +143,11 @@ object SpeedMineBreaker {
         SpeedMineState.isCounting = false
         SpeedMineTasks.later(RETRY_TICKS) {
             SpeedMineState.isCounting = true
-            SpeedMineClick.click(level, self, pos, forced = true)
+            // The player may have clicked another block by now, or the server may have broken this one after all.
+            val isFree = SpeedMineState.target == null && SpeedMineState.selected == pos
+            if (isFree && SpeedMineTools.canBreak(level, self, pos)) {
+                SpeedMineClick.click(level, self, pos, forced = true)
+            }
         }
     }
 
@@ -180,7 +191,7 @@ object SpeedMineBreaker {
         val rebreak = MineRebreakGroup.mode.value
         val isOwnShulker = SpeedMineProgress.isOwnShulker(level, pos)
 
-        var putBack: (() -> Unit)? = {}
+        var putBack: (() -> Boolean)? = { true }
         if (swap == MineSwap.NONE || slot == -1 || slot == hand) {
             if (rebreak == MineRebreak.INSTANT && MineRebreakGroup.holdingBest.value && slot != hand) return
         } else {
@@ -194,7 +205,7 @@ object SpeedMineBreaker {
         SpeedMineState.breakTimer.restart()
         brokenPos = pos
         brokenTimer.restart()
-        if (SpeedMine.swing.value) SpeedMineActions.swing(self)
+        if (SpeedMine.swing.value) SpeedMineActions.sendSwing(self)
         // Don't send our position here. Servers kick players who send it twice in a tick.
         SpeedMineReply.start(pos)
         val face = SpeedMineActions.face(level, self, pos)
@@ -208,10 +219,11 @@ object SpeedMineBreaker {
 
         if (swap == MineSwap.SILENT && slot != -1) {
             val undo = {
-                putBack()
-                CrystalMining.waitForBlock = false
+                val isDone = putBack()
+                if (isDone) CrystalMining.waitForBlock = false
+                isDone
             }
-            if (MineSwapGroup.efficiency.value == MineEfficiency.TICK) keepTool(undo) else undo()
+            if (MineSwapGroup.efficiency.value == MineEfficiency.TICK || !undo()) keepTool(undo)
             if (MineSwapGroup.alternative.value) checkHandLater(self, hand, handItem, slot)
         }
         if (rebreak != MineRebreak.INSTANT || isOwnShulker) SpeedMineActions.reset(level, self)
