@@ -128,7 +128,7 @@ object AutoTotem : Module(
 
     private fun wanted(self: LocalPlayer): AutoTotemItem {
         if (isForcingSuicide() && item.value != AutoTotemItem.TOTEM) return AutoTotemItem.CRYSTAL
-        // Unlike Mio: the new health arrives after the pop, so the old one would look safe.
+        // The new health arrives after the pop, so the old one would look safe.
         if (!popGuard.passed(AFTER_POP) || TotemDanger.isInDanger(self)) return AutoTotemItem.TOTEM
         val chosen = item.value
         val safe = CrystalDamage.health(self) > health.value && self.fallDistance < TOTEM_FALL &&
