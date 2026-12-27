@@ -68,7 +68,7 @@ object AutoCrystal : Module(
         CrystalRotation.startTick()
         CrystalSwap.tick(self)
         updateTarget(level, self)
-        if (shouldPause(self)) return
+        if (CrystalRotation.takeYield() || shouldPause(self)) return
         CrystalPackets.hold {
             CrystalBreaker.tick(level, self)
             CrystalPlacer.tick(level, self)

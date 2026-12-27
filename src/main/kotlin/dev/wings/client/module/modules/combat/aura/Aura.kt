@@ -94,7 +94,14 @@ object Aura : Module(
         val hit = AuraAttack.prepare(self, target)
         return {
             AuraAttack.drawSwordAgainstWeakness(self, target)
-            if (!hasAttacked) hit?.invoke()
+            if (!hasAttacked && hit != null) {
+                // Auto Crystal may have turned us somewhere else, so ask it for the next tick instead of missing.
+                if (AuraRotate.enabled && !CrystalRotation.sawLookAt(self, target.boundingBox)) {
+                    CrystalRotation.yieldNextTick()
+                } else {
+                    hit()
+                }
+            }
         }
     }
 
