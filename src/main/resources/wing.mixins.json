@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AddressCheckMixin",
+    "AuraPacketMixin",
+    "AuraPlayerMixin",
     "AutoCrystalPacketMixin",
     "AutoCrystalPlayerMixin",
     "AutoCrystalRendererMixin",
@@ -23,6 +25,7 @@
     "FreecamVisGraphMixin",
     "FullbrightMixin",
     "KeyboardInputMixin",
+    "LocalPlayerAccessor",
     "MultiPlayerGameModeAccessor",
     "PlayerTabOverlayAccessor",
     "SpeedMineBlockItemMixin",

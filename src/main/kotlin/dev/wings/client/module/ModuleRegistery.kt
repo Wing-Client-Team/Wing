@@ -1,5 +1,6 @@
 package dev.wings.client.module
 
+import dev.wings.client.module.modules.combat.Aura
 import dev.wings.client.module.modules.combat.AutoCrystal
 import dev.wings.client.module.modules.movement.AutoSneak
 import dev.wings.client.module.modules.movement.ElytraFly
@@ -31,6 +32,7 @@ object ModuleRegistery {
         register(Freecam)
         register(AutoCrystal)
         register(SpeedMine)
+        register(Aura)
     }
 
     fun register(module: Module) {
