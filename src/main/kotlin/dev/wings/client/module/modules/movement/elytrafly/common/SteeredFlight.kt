@@ -5,6 +5,7 @@ import net.minecraft.world.entity.player.Input
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
 
@@ -100,8 +101,17 @@ abstract class SteeredFlight : ElytraFlight {
             if (!level.chunkSource.hasChunk(chunkX, chunkZ)) return true
         }
         if (x == 0.0 && z == 0.0) return false
-        return (1..ElytraSafety.crash.value.toInt()).any { tick ->
-            !level.noCollision(player, player.boundingBox.move(x * tick, 0.0, z * tick))
+        // Checking once per tick would skip thin walls, since one tick can cover several blocks.
+        val ticks = ElytraSafety.crash.value
+        val steps = ceil(hypot(x, z) * ticks / CRASH_CHECK_STEP).toInt()
+        return (1..steps).any { step ->
+            val ahead = ticks * step / steps
+            !level.noCollision(player, player.boundingBox.move(x * ahead, 0.0, z * ahead))
         }
+    }
+
+    private companion object {
+        // Blocks between checks. Less than the player's width (0.6), so that no wall fits in between.
+        const val CRASH_CHECK_STEP = 0.5
     }
 }
