@@ -11,10 +11,19 @@ object CrystalRotation {
 
     private val timer = CrystalTimer()
     private var aim: Vec3? = null
+
+    // Whether the next movement packet will carry our rotation.
+    var isTurning = false
+        private set
     private var cameraRotation: Pair<Float, Float>? = null
 
     fun reset() {
         aim = null
+        isTurning = false
+    }
+
+    fun startTick() {
+        isTurning = false
     }
 
     fun lookAt(point: Vec3) {
@@ -31,10 +40,12 @@ object CrystalRotation {
             aim = null
             CrystalState.spot = null
         }
+        isTurning = aim != null
     }
 
     // Called by the mixin.
     fun beforeSend(player: LocalPlayer) {
+        if (!isTurning) return
         val direction = aim?.subtract(player.eyePosition) ?: return
         val yaw = Math.toDegrees(atan2(direction.z, direction.x)).toFloat() - 90f
         val pitch = -Math.toDegrees(atan2(direction.y, direction.horizontalDistance())).toFloat()

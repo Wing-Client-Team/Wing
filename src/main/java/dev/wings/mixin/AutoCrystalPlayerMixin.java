@@ -18,13 +18,14 @@ public abstract class AutoCrystalPlayerMixin {
         AutoCrystal.INSTANCE.beforeSend((LocalPlayer) (Object) this);
     }
 
-    @Inject(method = "sendPosition", at = @At("HEAD"))
+    @Inject(method = "sendChanges", at = @At("HEAD"))
     private void wing$autoCrystalRotate(CallbackInfo ci) {
         CrystalRotation.INSTANCE.beforeSend((LocalPlayer) (Object) this);
     }
 
-    @Inject(method = "sendPosition", at = @At("RETURN"))
+    @Inject(method = "sendChanges", at = @At("RETURN"))
     private void wing$autoCrystalRestoreCamera(CallbackInfo ci) {
         CrystalRotation.INSTANCE.afterSend((LocalPlayer) (Object) this);
+        AutoCrystal.INSTANCE.afterSend((LocalPlayer) (Object) this);
     }
 }

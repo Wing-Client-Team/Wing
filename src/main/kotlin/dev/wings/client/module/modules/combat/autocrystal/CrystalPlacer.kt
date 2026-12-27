@@ -23,10 +23,13 @@ object CrystalPlacer {
     private val SIDES = listOf(0.05, 0.95)
     private val HEIGHTS = listOf(0.05, 0.95, 0.99)
 
-    // Runs every tick, and also right after an instant hit.
     fun tick(level: ClientLevel, self: LocalPlayer) {
+        if (CrystalState.placeTimer.passed(CrystalPlace.delay.value)) place(level, self)
+    }
+
+    // Also called right after an instant hit, which doesn't wait for the delay.
+    fun place(level: ClientLevel, self: LocalPlayer) {
         if (!CrystalPlace.enabled || CrystalSwap.isPenalized) return
-        if (!CrystalState.placeTimer.passed(CrystalPlace.delay.value)) return
 
         val spot = CrystalState.spot
         if (spot == null || !CrystalRules.isTarget(self, spot.target)) return CrystalSwap.goBack(self)
@@ -52,6 +55,7 @@ object CrystalPlacer {
         if (self.offhandItem.`is`(Items.END_CRYSTAL)) {
             place(level, self, spot.base, InteractionHand.OFF_HAND)
         } else if (!CrystalSwap.rest()) {
+            if (!CrystalBreaker.freeHand(self)) return
             CrystalSwap.with(self, Items.END_CRYSTAL) { place(level, self, spot.base, InteractionHand.MAIN_HAND) }
         }
     }
@@ -66,7 +70,7 @@ object CrystalPlacer {
         val mined = CrystalMining.almostMined()
         val predicted = CrystalDamage.at(crystal, target, CrystalPrediction.box(target), base, mined)
         // If the guess is only a little too low, see whether it works on the player's current position.
-        if (!CrystalExtrapolation.enabled || predicted <= 2f) return predicted
+        if (!CrystalExtrapolation.enabled || CrystalExtrapolation.ticks.value < 1.0 || predicted <= 2f) return predicted
         return maxOf(predicted, CrystalDamage.at(crystal, target, CrystalPrediction.serverBox(target), base, mined))
     }
 

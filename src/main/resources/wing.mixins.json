@@ -8,6 +8,7 @@
     "AutoCrystalPacketMixin",
     "AutoCrystalPlayerMixin",
     "AutoCrystalRendererMixin",
+    "AutoCrystalSendMixin",
     "BlockSelectionLevelRendererMixin",
     "ElytraFlyInputMixin",
     "ElytraFlyMoveMixin",
@@ -23,6 +24,7 @@
     "FullbrightMixin",
     "KeyboardInputMixin",
     "MultiPlayerGameModeAccessor",
+    "PlayerTabOverlayAccessor",
     "ZoomModuleMixin",
     "ZoomScrollMixin",
     "ZoomSensitivityMixin"

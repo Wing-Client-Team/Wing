@@ -33,7 +33,7 @@ object CrystalRenderer {
 
     fun add(base: BlockPos) {
         if (!CrystalRender.enabled) return
-        if (!CrystalRender.fade.value || !CrystalRender.multiFade.value) boxes.clear()
+        if (!CrystalRender.multiFade.value) boxes.clear()
         boxes[base] = System.nanoTime()
     }
 

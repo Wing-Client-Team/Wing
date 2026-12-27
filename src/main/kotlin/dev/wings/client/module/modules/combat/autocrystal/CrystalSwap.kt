@@ -107,7 +107,7 @@ object CrystalSwap {
     private fun switchForGood(self: LocalPlayer, item: Item): (() -> Unit)? {
         if (!delayTimer.passed(CrystalMisc.swapDelay.value * TICK)) return null
         val slot = find(self, item, Inventory.getSelectionSize()) ?: return null
-        if (returnSlot == -1) returnSlot = self.inventory.selectedSlot
+        if (returnSlot == -1) returnSlot = CrystalBreaker.chosenSlot(self)
         select(self, slot)
         return {}
     }

@@ -65,12 +65,19 @@ object CrystalBlocks {
     }
 
     private fun isInTheWay(player: Player, space: AABB): Boolean {
-        val fix = CrystalMisc.hitBoxFix.value && !player.horizontalCollision && CrystalMining.almostMined() == null
+        val fix = CrystalMisc.hitBoxFix.value && !isAtWall(player) && CrystalMining.almostMined() == null
         val box = CrystalPrediction.serverBox(player).let { if (fix) it.inflate(0.0001, 0.0, 0.0001) else it }
         if (box.intersects(space)) return true
         if (!CrystalExtrapolation.enabled) return false
         val ticks = CrystalExtrapolation.ticks.value.toInt()
-        return CrystalPrediction.path(player).subList(1, ticks + 1).any { it.intersects(space) }
+        return CrystalPrediction.path(player).subList(1, ticks + 1).any {
+            it.setMaxY(it.minY + player.bbHeight).intersects(space)
+        }
+    }
+
+    // The game only keeps track of this for ourselves.
+    private fun isAtWall(player: Player): Boolean {
+        return !player.level().noBlockCollision(player, player.boundingBox.inflate(0.0001, 0.0, 0.0001))
     }
 
     // Whether one of the points chosen by Multipoint can be seen.
@@ -86,15 +93,15 @@ object CrystalBlocks {
             }
             CrystalMultipoint.X8 -> sides.flatMap { x -> sides.flatMap { y -> sides.map { z -> Vec3(x, y, z) } } }
         }
-        return points.any { canSee(level, self, corner.add(it), pos) }
+        return points.any { canSee(level, self, corner.add(it)) }
     }
 
-    fun canSee(level: ClientLevel, self: LocalPlayer, point: Vec3, block: BlockPos = BlockPos.containing(point)): Boolean {
+    fun canSee(level: ClientLevel, self: LocalPlayer, point: Vec3): Boolean {
         if (self.eyePosition.distanceTo(point) > VIEW_DISTANCE) return false
         val hit = level.clip(
             ClipContext(self.eyePosition, point, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self)
         )
-        return hit.type == HitResult.Type.MISS || hit.blockPos == block
+        return hit.type == HitResult.Type.MISS || hit.blockPos == BlockPos.containing(point) || hit.location == point
     }
 
     fun isInReach(level: ClientLevel, self: LocalPlayer, base: BlockPos): Boolean {

@@ -52,6 +52,7 @@ object AutoCrystal : Module(
 
     // Called by the mixin every tick, after the player moved and before the server is told.
     fun beforeSend(self: LocalPlayer) {
+        CrystalPackets.release(self)
         CrystalConnection.tick(self)
         if (!enabled) return
         val level = Minecraft.getInstance().level ?: return
@@ -63,21 +64,28 @@ object AutoCrystal : Module(
 
         CrystalState.startTick()
         CrystalBreaker.startTick(self)
-        CrystalPrediction.startTick()
+        CrystalRotation.startTick()
         CrystalSwap.tick(self)
         updateTarget(level, self)
-        if (!shouldPause(self)) {
+        if (shouldPause(self)) return
+        CrystalPackets.hold {
             CrystalBreaker.tick(level, self)
             CrystalPlacer.tick(level, self)
         }
         CrystalRotation.tick()
+        if (!CrystalRotation.isTurning) CrystalPackets.release(self)
     }
+
+    // Called by the mixin once the server knows where we look.
+    fun afterSend(self: LocalPlayer) = CrystalPackets.release(self)
 
     private fun onFrame() {
         if (!enabled) return
         val self = Minecraft.getInstance().player ?: return
         val level = Minecraft.getInstance().level ?: return
-        if (level === this.level) CrystalSearch.update(level, self)
+        if (level !== this.level) return
+        CrystalPrediction.update(level.players())
+        CrystalSearch.update(level, self)
     }
 
     // Called by the mixin as soon as the server tells us about a new entity.
@@ -119,6 +127,7 @@ object AutoCrystal : Module(
         CrystalSwap.reset()
         CrystalRotation.reset()
         CrystalRenderer.reset()
-        CrystalPrediction.startTick()
+        CrystalPrediction.reset()
+        CrystalPackets.reset()
     }
 }

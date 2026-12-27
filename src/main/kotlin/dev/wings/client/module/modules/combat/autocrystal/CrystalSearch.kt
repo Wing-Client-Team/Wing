@@ -54,7 +54,6 @@ object CrystalSearch {
 
         val players = level.players().toList()
         val entities = CrystalBlocks.entitiesNear(level, self)
-        CrystalPrediction.prepare(players)
         // The world can change while we look at it. If that breaks a search, the next one starts right away.
         search = CompletableFuture.supplyAsync({ find(level, self, players, entities) }, executor).exceptionally { null }
     }

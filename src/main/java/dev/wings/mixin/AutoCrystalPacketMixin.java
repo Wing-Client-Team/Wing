@@ -25,6 +25,8 @@ public abstract class AutoCrystalPacketMixin {
 
     @Inject(method = "handleAddEntity", at = @At("RETURN"))
     private void wing$autoCrystalSpawn(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        // Players keep their id when they respawn.
+        CrystalState.INSTANCE.getDeadIds().remove(packet.getId());
         Entity entity = this.level.getEntity(packet.getId());
         if (entity != null) {
             AutoCrystal.INSTANCE.onSpawn(entity);

@@ -5,7 +5,6 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 // Guesses where players will be in a few ticks.
@@ -17,13 +16,17 @@ object CrystalPrediction {
     private const val STANDING_SPEED = WALK_SPEED * 0.2
     private const val GROUND_FALL = -0.0784
 
-    private val paths = ConcurrentHashMap<Int, List<AABB>>()
+    // Replaced as a whole, as the search reads it in the background.
+    @Volatile
+    private var paths = emptyMap<Int, List<AABB>>()
 
-    fun startTick() = paths.clear()
+    fun reset() {
+        paths = emptyMap()
+    }
 
-    // The search can't look up entities, so do this part for it.
-    fun prepare(players: List<Player>) {
-        if (CrystalExtrapolation.enabled) players.forEach { path(it) }
+    // Called every frame, as other players keep moving between our ticks.
+    fun update(players: List<Player>) {
+        paths = if (CrystalExtrapolation.enabled) players.associate { it.id to predict(it) } else emptyMap()
     }
 
     // The hitbox to use for damage.
@@ -37,8 +40,10 @@ object CrystalPrediction {
         return player.boundingBox.move(player.positionCodec.base.subtract(player.position()))
     }
 
-    // Hitboxes for now and each of the next ticks.
-    fun path(player: Player): List<AABB> = paths.getOrPut(player.id) { predict(player) }
+    // Hitboxes after each of the next ticks, so the first one is already a tick ahead.
+    fun path(player: Player): List<AABB> = paths[player.id] ?: standStill(player)
+
+    private fun standStill(player: Player): List<AABB> = List(MAX_TICKS + 1) { serverBox(player) }
 
     fun ticks(player: Player): Int {
         val fixed = CrystalExtrapolation.ticks.value.toInt()
@@ -59,20 +64,19 @@ object CrystalPrediction {
         val motion = motion(player)
         val speed = motion.horizontalDistance()
         val moving = speed >= STANDING_SPEED
-        if (!moving && abs(motion.y) < 0.1) return List(MAX_TICKS + 1) { player.boundingBox }
+        if (!moving && abs(motion.y) < 0.1) return standStill(player)
 
         val slowest = if (player.isCrouching) SNEAK_SPEED else WALK_SPEED
         val scale = if (moving) speed.coerceIn(slowest, TOP_SPEED) / speed else 0.0
         val jumping = motion.y > 0.0 && !player.level().noCollision(player, player.boundingBox.move(0.0, -0.1, 0.0))
         var fall = if (jumping) GROUND_FALL else motion.y
-        val boxes = mutableListOf(player.boundingBox)
-        repeat(MAX_TICKS) {
-            val box = boxes.last()
+        var box = serverBox(player)
+        return List(MAX_TICKS + 1) {
             val onGround = !player.level().noCollision(player, box.move(0.0, -0.01, 0.0))
             fall = if (onGround && fall <= 0.0) GROUND_FALL else (fall - 0.08) * 0.98
             val step = Vec3(motion.x * scale, fall, motion.z * scale)
-            boxes += box.move(Entity.collideBoundingBox(player, step, box, player.level(), emptyList()))
+            box = box.move(Entity.collideBoundingBox(player, step, box, player.level(), emptyList()))
+            box
         }
-        return boxes
     }
 }

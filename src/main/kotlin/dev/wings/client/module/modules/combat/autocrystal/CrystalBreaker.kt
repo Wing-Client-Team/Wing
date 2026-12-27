@@ -25,9 +25,13 @@ object CrystalBreaker {
     private val swordTimer = CrystalTimer()
     private var swordSlot = -1
     private var slotBeforeSword = -1
+    private var swordTick = 0
 
     // The last entity to appear, unless it was a crystal.
     private var lastOtherId = -1
+
+    // Whether an instant hit already used up the hit of this tick.
+    private var hasHit = false
 
     // Whether we turned to a crystal this tick.
     var hasRotated = false
@@ -40,6 +44,10 @@ object CrystalBreaker {
 
     // Normal hits, once per tick.
     fun tick(level: ClientLevel, self: LocalPlayer) {
+        if (hasHit) {
+            hasHit = false
+            return
+        }
         val target = CrystalState.target ?: return
         if (!CrystalBreak.enabled || CrystalSwap.isPenalized || CrystalConnection.isInvincible(self, target)) return
         if (!CrystalState.hitTimer.passed(CrystalBreak.delay.value)) return
@@ -75,6 +83,7 @@ object CrystalBreaker {
         if (CrystalBreak.instant.value == CrystalInstant.STRICT && CrystalState.lastInstantBase == base) return
         if (CrystalRotate.enabled && CrystalRotate.hit.value) CrystalRotation.lookAt(entity.position())
         attack(self, entity, visible = false)
+        hasHit = true
         CrystalState.hitBase = base
         CrystalState.lastInstantBase = base
         CrystalState.lastHitId = entity.id
@@ -84,7 +93,7 @@ object CrystalBreaker {
         val sequential = CrystalPlace.sequential.value
         if (sequential != CrystalSequential.NONE && !CrystalState.placedAfterInstant) {
             CrystalState.awaitTimer.restart()
-            CrystalPlacer.tick(level, self)
+            CrystalPlacer.place(level, self)
             CrystalState.placedAfterInstant = sequential == CrystalSequential.STRICT
         }
         hitFutureCrystals(level, self, entity.id)
@@ -149,6 +158,7 @@ object CrystalBreaker {
         findSwordAgainstWeakness(self)?.let { sword ->
             slotBeforeSword = self.inventory.selectedSlot
             swordSlot = sword
+            swordTick = self.tickCount
             CrystalSwap.select(self, sword)
         }
 
@@ -172,6 +182,23 @@ object CrystalBreaker {
         val silent = CrystalBreak.weakness.value == CrystalWeakness.SILENT
         if (silent && self.inventory.selectedSlot == swordSlot) CrystalSwap.select(self, slotBeforeSword)
         swordSlot = -1
+    }
+
+    // Before crystals can take the place of the sword, it has to stay for a tick to have its effect.
+    // Returns false if it still needs that. Silent swaps don't matter, as they give the sword right back.
+    fun freeHand(self: LocalPlayer): Boolean {
+        val inUse = swordSlot != -1 && self.inventory.selectedSlot == swordSlot
+        if (!inUse || CrystalMisc.autoSwap.value == CrystalSwapMode.SILENT) return true
+        if (self.tickCount == swordTick) return false
+        if (CrystalMisc.autoSwap.value == CrystalSwapMode.NONE) putSwordAway(self)
+        return true
+    }
+
+    // The slot the player had selected, even if there is a sword in the hand right now.
+    fun chosenSlot(self: LocalPlayer): Int {
+        val silent = CrystalBreak.weakness.value == CrystalWeakness.SILENT
+        val selected = self.inventory.selectedSlot
+        return if (silent && selected == swordSlot) slotBeforeSword else selected
     }
 
     // With Weakness a bare hand deals no damage, and then the crystal doesn't explode.
