@@ -29,6 +29,7 @@ object CrystalPackets {
     }
 
     fun release(self: LocalPlayer) {
+        if (CrystalRotation.isUrgent) return
         val packets = held.toList()
         held.clear()
         packets.forEach { self.connection.send(it) }

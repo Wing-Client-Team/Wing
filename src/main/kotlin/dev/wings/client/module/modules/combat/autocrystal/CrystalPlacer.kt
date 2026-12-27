@@ -29,7 +29,7 @@ object CrystalPlacer {
 
     // Also called right after an instant hit, which doesn't wait for the delay.
     fun place(level: ClientLevel, self: LocalPlayer) {
-        if (!CrystalPlace.enabled || CrystalSwap.isPenalized) return
+        if (!CrystalPlace.enabled || CrystalSwap.isPenalized || CrystalMining.isWaitingForBlock()) return
 
         val spot = CrystalState.spot
         if (spot == null || !CrystalRules.isTarget(self, spot.target)) return CrystalSwap.goBack(self)

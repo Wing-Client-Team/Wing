@@ -25,6 +25,10 @@
     "KeyboardInputMixin",
     "MultiPlayerGameModeAccessor",
     "PlayerTabOverlayAccessor",
+    "SpeedMineBlockItemMixin",
+    "SpeedMineGameModeMixin",
+    "SpeedMinePacketMixin",
+    "SpeedMinePlayerMixin",
     "ZoomModuleMixin",
     "ZoomScrollMixin",
     "ZoomSensitivityMixin"

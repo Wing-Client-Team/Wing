@@ -1,5 +1,6 @@
 package dev.wings.client.gui.components
 
+import dev.wings.client.module.setting.BlockListSetting
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.ColorSetting
 import dev.wings.client.module.setting.EnumSetting
@@ -16,6 +17,7 @@ object SettingComponents {
             is NumberSetting -> SliderComponent(setting)
             is EnumSetting<*> -> EnumComponent(setting)
             is KeybindSetting -> KeybindComponent(setting)
+            is BlockListSetting -> BlockListComponent(setting)
             else -> null
         }
     }

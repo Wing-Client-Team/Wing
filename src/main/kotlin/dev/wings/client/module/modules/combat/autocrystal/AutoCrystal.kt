@@ -2,6 +2,7 @@ package dev.wings.client.module.modules.combat
 
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
+import dev.wings.client.module.modules.player.SpeedMine
 import dev.wings.client.module.modules.render.Freecam
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -114,9 +115,11 @@ object AutoCrystal : Module(
 
     private fun shouldPause(self: LocalPlayer): Boolean {
         if (!self.isAlive || self.isSpectator || self.isSleeping || Freecam.isActive()) return true
+        if (SpeedMine.isHoldingTool) return true
         if (!CrystalRules.isTarget(self, CrystalState.target)) return true
         if (CrystalPause.eating.value && self.isUsingItem) return true
-        if (CrystalPause.mining.value && Minecraft.getInstance().gameMode?.isDestroying == true) return true
+        val mining = Minecraft.getInstance().gameMode?.isDestroying == true || SpeedMine.isMining()
+        if (CrystalPause.mining.value && mining) return true
         return !CrystalTargeting.forceSuicide.value && CrystalDamage.health(self) < CrystalPause.health.value
     }
 

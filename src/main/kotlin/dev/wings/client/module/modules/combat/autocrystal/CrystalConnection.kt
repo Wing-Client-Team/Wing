@@ -20,7 +20,7 @@ object CrystalConnection {
     private var lastTimePacket: Long? = null
 
     // 1 when the server runs at full speed, lower when it lags.
-    private val speed: Double
+    val speed: Double
         get() = if (tickRates.isEmpty()) 1.0 else (tickRates.average() / 20.0).coerceAtLeast(0.05)
 
     fun reset() {

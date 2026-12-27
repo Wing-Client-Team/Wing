@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.module.modules.player.SpeedMine
 import dev.wings.mixin.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
@@ -68,10 +69,12 @@ object CrystalSwap {
             action()
             return true
         }
-        val putBack = when (CrystalMisc.autoSwap.value) {
-            CrystalSwapMode.NONE -> null
-            CrystalSwapMode.NORMAL -> switchForGood(self, item)
-            CrystalSwapMode.SILENT -> switchSilently(self, item)
+        val mode = CrystalMisc.autoSwap.value
+        val putBack = when {
+            mode == CrystalSwapMode.NONE -> null
+            CrystalMining.needsInventorySwap() -> exchangeWhileMining(self, item)
+            mode == CrystalSwapMode.NORMAL -> switchForGood(self, item)
+            else -> switchSilently(self, item)
         } ?: return false
         action()
         putBack()
@@ -96,7 +99,17 @@ object CrystalSwap {
         (Minecraft.getInstance().gameMode as? MultiPlayerGameModeAccessor)?.`wing$ensureHasSentCarriedItem`()
     }
 
+    // For other modules. Swap Delay and Swap Penalty treat it like a switch by the player.
+    fun selectForOther(self: LocalPlayer, slot: Int) {
+        if (slot != self.inventory.selectedSlot) {
+            manualTimer.restart()
+            delayTimer.restart()
+        }
+        select(self, slot)
+    }
+
     private fun usesInventory(): Boolean {
+        if (CrystalMining.needsInventorySwap()) return true
         return CrystalMisc.autoSwap.value == CrystalSwapMode.SILENT && CrystalMisc.silent.value != CrystalSilentMode.NORMAL
     }
 
@@ -118,7 +131,9 @@ object CrystalSwap {
         val mode = if (silent) CrystalMisc.silent.value else CrystalSilentMode.NORMAL
         val hotbar = find(self, item, Inventory.getSelectionSize())
         if (mode == CrystalSilentMode.NORMAL || (mode == CrystalSilentMode.PICK && hotbar != null)) {
-            select(self, hotbar ?: return null)
+            if (hotbar == null) return null
+            if (silent) SpeedMine.onCrystalSwitch()
+            select(self, hotbar)
             return {
                 select(self, previous)
                 resting = CrystalMisc.strictTiming.value
@@ -136,8 +151,20 @@ object CrystalSwap {
         }
     }
 
+    // Selecting another slot would reset the block Speed Mine works on. The next crystal has to wait for that block.
+    private fun exchangeWhileMining(self: LocalPlayer, item: Item): (() -> Unit)? {
+        val slot = find(self, item, Inventory.INVENTORY_SIZE) ?: return null
+        val hand = self.inventory.selectedSlot
+        if (!exchange(self, slot, hand)) return null
+        CrystalMining.waitForBlock = true
+        return {
+            exchange(self, slot, hand)
+            resting = true
+        }
+    }
+
     // Same as pressing a number key over a slot of the inventory.
-    private fun exchange(self: LocalPlayer, slot: Int, hotbar: Int): Boolean {
+    fun exchange(self: LocalPlayer, slot: Int, hotbar: Int): Boolean {
         val menu = self.inventoryMenu
         if (self.containerMenu !== menu || !menu.carried.isEmpty) return false
         val menuSlot = if (slot < Inventory.getSelectionSize()) slot + 36 else slot

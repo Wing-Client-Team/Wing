@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.module.modules.player.SpeedMine
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -58,14 +59,15 @@ object CrystalBlocks {
 
     private fun freeSpace(level: ClientLevel, base: BlockPos, height: Double): AABB? {
         val above = level.getBlockState(base.above())
-        if (!above.isAir && !above.`is`(BlockTags.FIRE)) return null
+        val free = above.isAir || above.`is`(BlockTags.FIRE) || SpeedMine.hasJustBroken(base.above())
+        if (!free) return null
         if (CrystalPlace.oldRules.value && !level.isEmptyBlock(base.above(2))) return null
         if (!level.worldBorder.isWithinBounds(base)) return null
         return AABB(base.above()).setMaxY(base.y + 1.0 + height)
     }
 
     private fun isInTheWay(player: Player, space: AABB): Boolean {
-        val fix = CrystalMisc.hitBoxFix.value && !isAtWall(player) && CrystalMining.almostMined() == null
+        val fix = CrystalMisc.hitBoxFix.value && !isAtWall(player) && !CrystalMining.isActive()
         val box = CrystalPrediction.serverBox(player).let { if (fix) it.inflate(0.0001, 0.0, 0.0001) else it }
         if (box.intersects(space)) return true
         if (!CrystalExtrapolation.enabled) return false

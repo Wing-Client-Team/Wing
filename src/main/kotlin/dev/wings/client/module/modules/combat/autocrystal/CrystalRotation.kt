@@ -11,6 +11,7 @@ object CrystalRotation {
 
     private val timer = CrystalTimer()
     private var aim: Vec3? = null
+    private var urgentAim: Vec3? = null
 
     // Whether the next movement packet will carry our rotation.
     var isTurning = false
@@ -31,6 +32,15 @@ object CrystalRotation {
         timer.restart()
     }
 
+    // Whether another module wants the server to see its rotation first.
+    val isUrgent: Boolean
+        get() = urgentAim != null
+
+    // For other modules. Only lasts for the next movement packet, and goes before anything Auto Crystal looks at.
+    fun lookOnceAt(point: Vec3) {
+        urgentAim = point
+    }
+
     // Stop looking, and look for a new spot, when nothing happened for a while.
     fun tick() {
         if (aim == null) return
@@ -45,8 +55,9 @@ object CrystalRotation {
 
     // Called by the mixin.
     fun beforeSend(player: LocalPlayer) {
-        if (!isTurning) return
-        val direction = aim?.subtract(player.eyePosition) ?: return
+        val point = urgentAim ?: aim.takeIf { isTurning }
+        urgentAim = null
+        val direction = point?.subtract(player.eyePosition) ?: return
         val yaw = Math.toDegrees(atan2(direction.z, direction.x)).toFloat() - 90f
         val pitch = -Math.toDegrees(atan2(direction.y, direction.horizontalDistance())).toFloat()
         cameraRotation = player.yRot to player.xRot

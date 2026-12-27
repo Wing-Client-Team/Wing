@@ -54,7 +54,7 @@ object CrystalBreaker {
 
         // After an instant hit, the server needs a moment to tell us that the crystal is gone.
         val waits = CrystalBreak.await.value && CrystalBreak.instant.value != CrystalInstant.NONE &&
-            CrystalMining.almostMined() == null
+            !CrystalMining.isActive()
         if (waits && !CrystalState.awaitTimer.passed(CrystalConnection.ping(self).toDouble())) return
 
         hit(level, self, findCrystal(level, self) ?: return)
@@ -70,7 +70,7 @@ object CrystalBreaker {
         val target = CrystalState.target ?: return
         if (!CrystalBreak.enabled || CrystalBreak.instant.value == CrystalInstant.NONE) return
         if (CrystalSwap.isPenalized || CrystalConnection.isInvincible(self, target)) return
-        if (CrystalBreak.await.value && CrystalMining.almostMined() != null) return
+        if (CrystalBreak.await.value && CrystalMining.isActive()) return
         if (!isInReach(self, entity.position(), CrystalBlocks.canSee(level, self, entity.position()))) return
 
         val damage = CrystalDamage.at(entity.position(), target, target.boundingBox)
@@ -125,7 +125,7 @@ object CrystalBreaker {
     }
 
     private fun canHit(self: LocalPlayer, crystal: EndCrystal): Boolean {
-        val oldEnough = crystal.tickCount >= CrystalBreak.ticksExisted.value || CrystalMining.almostMined() != null
+        val oldEnough = crystal.tickCount >= CrystalBreak.ticksExisted.value || CrystalMining.isActive()
         return crystal.isAlive && oldEnough && isInReach(self, crystal.position(), self.hasLineOfSight(crystal))
     }
 

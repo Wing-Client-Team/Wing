@@ -51,7 +51,7 @@ object CrystalRules {
             CrystalFacePlace.enabled && isWeak(target) -> FACE_PLACE_DAMAGE
             self.level().getBlockState(self.blockPosition()).`is`(Blocks.NETHER_PORTAL) -> FACE_PLACE_DAMAGE
             use == CrystalUse.PLACE -> placeDamage(health)
-            CrystalMining.almostMined() != null -> MINING_HIT_DAMAGE
+            CrystalMining.isActive() -> MINING_HIT_DAMAGE
             else -> CrystalBreak.minDamage.value.toFloat()
         }
         return minOf(wanted, health)
@@ -60,7 +60,7 @@ object CrystalRules {
     private fun placeDamage(health: Float): Float {
         val minimum = CrystalPlace.minDamage.value
         val wanted = if (minimum >= CrystalPlace.LETHAL) health else minimum.toFloat()
-        return if (CrystalMining.almostMined() != null) minOf(wanted, MINING_PLACE_DAMAGE) else wanted
+        return if (CrystalMining.isActive()) minOf(wanted, MINING_PLACE_DAMAGE) else wanted
     }
 
     // Whether the explosion hurts us too much for what it does to the target.
