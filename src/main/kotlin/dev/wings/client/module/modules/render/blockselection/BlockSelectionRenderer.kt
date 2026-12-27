@@ -90,7 +90,7 @@ object BlockSelectionRenderer {
         }
     }
 
-    private fun addFilledBox(
+    fun addFilledBox(
         pose: PoseStack.Pose,
         consumer: VertexConsumer,
         box: AABB,

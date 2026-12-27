@@ -5,6 +5,9 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "AddressCheckMixin",
+    "AutoCrystalPacketMixin",
+    "AutoCrystalPlayerMixin",
+    "AutoCrystalRendererMixin",
     "BlockSelectionLevelRendererMixin",
     "ElytraFlyInputMixin",
     "ElytraFlyMoveMixin",
@@ -19,6 +22,7 @@
     "FreecamVisGraphMixin",
     "FullbrightMixin",
     "KeyboardInputMixin",
+    "MultiPlayerGameModeAccessor",
     "ZoomModuleMixin",
     "ZoomScrollMixin",
     "ZoomSensitivityMixin"
