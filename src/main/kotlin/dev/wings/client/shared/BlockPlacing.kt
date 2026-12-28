@@ -45,7 +45,9 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 
 // How picky a module is about where to click. Air: also works without a block next to it.
-class PlaceRules(val strictDirection: Boolean = false, val raytrace: Boolean = false, val air: Boolean = false)
+class PlaceRules(val strictDirection: Boolean = false, val raytrace: Boolean = false, val air: Boolean = false) {
+    fun withoutAir() = PlaceRules(strictDirection, raytrace)
+}
 
 // How to place one block. Sneaks: the block we click on would do something else otherwise.
 class PlaceClick(val pos: BlockPos, val hit: BlockHitResult, val lookAt: Vec3, val sneaks: Boolean)
@@ -131,8 +133,12 @@ object BlockPlacing {
     }
 
     // Whether nothing is in the way of that block. Doesn't look for something to click on.
-    fun hasRoom(level: ClientLevel, pos: BlockPos, block: Block?, ignoreCrystals: Boolean = false): Boolean {
-        if (!level.getBlockState(pos).canBeReplaced() || !level.worldBorder.isWithinBounds(pos)) return false
+    // Free: the block that is there now will be gone.
+    fun hasRoom(
+        level: ClientLevel, pos: BlockPos, block: Block?, ignoreCrystals: Boolean = false, isFree: Boolean = false
+    ): Boolean {
+        if (!isFree && !level.getBlockState(pos).canBeReplaced()) return false
+        if (!level.worldBorder.isWithinBounds(pos)) return false
         if (!level.isInWorldBounds(pos)) return false
         val shape = block?.defaultBlockState()?.getCollisionShape(level, pos, CollisionContext.empty())
         if (shape != null && shape.isEmpty) return true

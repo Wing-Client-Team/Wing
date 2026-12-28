@@ -32,7 +32,7 @@ object Surround : PlaceModule("Surround", "Places blocks around your feet to pro
     // The scaffold has to be placed first.
     private class Spot(val pos: BlockPos, val scaffold: BlockPos?)
 
-    private val sequential = setting(BooleanSetting("Sequential", false, "Place as soon as any block changes."))
+    private val sequential = setting(BooleanSetting("Sequential", true, "Place as soon as any block changes."))
     private val center = setting(BooleanSetting("Center", true, "Move to the middle of the block when turned on."))
     private val flatten = setting(BooleanSetting("Flatten", true, "Also place blocks below you."))
     private val onlyObsidian = setting(BooleanSetting("Only Obsidian", false, "Don't use other strong blocks."))
@@ -79,7 +79,7 @@ object Surround : PlaceModule("Surround", "Places blocks around your feet to pro
             val isFloor = side == Direction.DOWN
             if (isFloor && !needsFloor(level, self, pos)) continue
             val state = level.getBlockState(pos)
-            val isFree = state.canBeReplaced()
+            val isFree = state.canBeReplaced() || expectsBreak(self, pos)
             val box = BlockPlacing.boxOf(level, block, pos)
             val isSoft = !isFree && state.getDestroySpeed(level, pos) == 0f
             if (isSoft) spots += Spot(pos, null)

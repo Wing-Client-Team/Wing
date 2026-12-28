@@ -1,5 +1,6 @@
 package dev.wings.client.shared
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.player.LocalPlayer
 
@@ -14,6 +15,8 @@ object Shared {
 
     fun initialize() {
         Friends.initialize()
+        // Some modules only attack after everything in afterSend.
+        ClientTickEvents.END_CLIENT_TICK.register { Attacks.reset() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             ServerState.reset()
             ItemSwap.reset()
@@ -44,6 +47,5 @@ object Shared {
         InventoryClicks.afterSend(self)
         ServerMovement.afterSend()
         afterSend.forEach { it(self) }
-        Attacks.reset()
     }
 }

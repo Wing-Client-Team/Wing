@@ -3,7 +3,7 @@ package dev.wings.client.shared
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 
-// What was attacked since the last movement packet, by any module or the player.
+// What was attacked this tick, by any module or the player. Hits between two ticks count for the next one.
 object Attacks {
     private val ids = HashSet<Int>()
 

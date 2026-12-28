@@ -4,10 +4,12 @@ import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.NumberSetting
+import dev.wings.client.shared.Attacks
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.PacketQueue
 import dev.wings.client.shared.PlaceClick
+import dev.wings.client.shared.PlaceLimit
 import dev.wings.client.shared.PlaceRules
 import dev.wings.client.shared.PlacedBlocks
 import dev.wings.client.shared.Rotations
@@ -43,6 +45,9 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
     private val blocksPerTick = setting(
         NumberSetting("Blocks Per Tick", 8.0, 1.0, 8.0, 1.0, "", "How many blocks to place at once.")
     )
+    private val resend = setting(
+        BooleanSetting("Resend", false, "Try again after Delay, even if the server didn't answer yet.")
+    )
     private val airPlace = setting(BooleanSetting("Air Place", false, "Place without a block next to it."))
     protected val strictDirection = setting(
         BooleanSetting("Strict Direction", false, "Only click on sides that face you.")
@@ -53,6 +58,8 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
     )
     protected val attack = BooleanSetting("Attack", true, "Break crystals that are in the way.")
     val autoDisable = PlaceDisableGroup(name)
+    private val limit = PlaceLimitGroup(name)
+    private val predict = PlacePredictGroup(name)
     private val render = PlaceRenderGroup(name)
 
     private val placeTimer = Timer()
@@ -68,12 +75,15 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
 
     protected fun finishSettings() {
         setting(attack)
+        subModule(limit)
+        subModule(predict)
         subModule(autoDisable)
         subModule(render)
         PlaceModules.add(this)
     }
 
     // Where blocks should be, the most important ones first. Places that are full already do no harm.
+    // Include those where expectsBreak is true.
     protected abstract fun findPositions(level: ClientLevel, self: LocalPlayer, block: Block?): List<BlockPos>
 
     protected open fun findBlock(self: LocalPlayer): Int? = StrongBlocks.find(self)
@@ -92,13 +102,17 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         Minecraft.getInstance().player?.let { crystals.putSwordAway(it, now = true) }
     }
 
+    // Whether a block that is still there should be placed again already.
+    protected fun expectsBreak(self: LocalPlayer, pos: BlockPos): Boolean = predict.expectsBreak(self, pos)
+
     fun tick(level: ClientLevel, self: LocalPlayer) {
         crystals.putSwordAway(self)
-        update(level, self, now = false)
+        update(level, self, now = false, waits = true)
     }
 
-    fun onBlockUpdate(level: ClientLevel, self: LocalPlayer) {
-        if (isSequential) update(level, self, now = true)
+    // Delay is for trying again, so it shouldn't keep us from replacing a block that just broke.
+    fun onBlockUpdate(level: ClientLevel, self: LocalPlayer, hasBroken: Boolean) {
+        if (isSequential) update(level, self, now = true, waits = !hasBroken)
     }
 
     // Places blocks right away if a crystal appears next to them. Doesn't wait for Delay.
@@ -120,7 +134,7 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
     }
 
     // Now: we are between two ticks, so nothing has to wait for the movement packet.
-    private fun update(level: ClientLevel, self: LocalPlayer, now: Boolean) {
+    private fun update(level: ClientLevel, self: LocalPlayer, now: Boolean, waits: Boolean) {
         if (self.isPassenger) return
         val justMoved = PlaceModules.justMoved
         if (justMoved) groundY = self.y
@@ -133,13 +147,16 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
             setEnabled(false)
             return
         }
-        if (!placeTimer.passed(delay.value)) return
+        // Predict has to try every tick.
+        val onlyExpected = waits && !placeTimer.passed(delay.value)
+        if (onlyExpected && !predict.enabled) return
         val slot = findBlock(self)
         val open = findOpenPositions(level, self, slot, now)
-        // The answer to one block is two updates. Trying again for each of them would double the packets every time.
-        val positions = if (now) open.filterNot { PlacedBlocks.isWaiting(it) } else open
+        val positions = if (onlyExpected) open.filterNot { level.getBlockState(it).canBeReplaced() } else open
         if (positions.isEmpty()) return
-        val crystal = if (attack.value) crystals.find(level, positions) else null
+        // Between ticks, there may have been a hit already.
+        val canHit = attack.value && !(now && Attacks.hasAttacked)
+        val crystal = if (canHit) crystals.find(level, positions) else null
         if (crystal != null) {
             if (!crystals.prepare(self)) return
             if (now) {
@@ -148,7 +165,9 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
                 crystals.hit(self, crystal, slot, rotate.value)
             }
         }
-        placeAll(level, self, positions, slot, now)
+        // The answer to one block is two updates. Trying again for each of them would double the packets every time.
+        val skipsWaiting = now || !resend.value
+        placeAll(level, self, if (skipsWaiting) positions.filterNot { PlacedBlocks.isWaiting(it) } else positions, slot, now)
     }
 
     private fun hasJumped(self: LocalPlayer): Boolean {
@@ -161,7 +180,9 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         val block = slot?.let { StrongBlocks.blockOf(self.inventory.getItem(it)) }
         val positions = findPositions(level, self, block).filter { isInReach(self, it) }
         if (slot != null) breakSoftBlocks(level, self, positions, now)
-        return positions.filter { BlockPlacing.hasRoom(level, it, block, ignoreCrystals = attack.value) }
+        return positions.filter {
+            BlockPlacing.hasRoom(level, it, block, ignoreCrystals = attack.value, isFree = expectsBreak(self, it))
+        }
     }
 
     private fun isInReach(self: LocalPlayer, pos: BlockPos): Boolean {
@@ -191,9 +212,8 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
             return
         }
         failures = 0
-        val clicks = chooseClicks(level, self, positions)
+        val clicks = chooseClicks(level, self, positions, self.inventory.getItem(slot).count, now)
         if (clicks.isEmpty()) return
-        placeTimer.restart()
         clicks.forEach { render.add(it.pos) }
         when {
             !rotate.value && now -> withSlot(self, slot) { clicks.forEach { BlockPlacing.click(level, self, it) } }
@@ -205,15 +225,29 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         }
     }
 
-    private fun chooseClicks(level: ClientLevel, self: LocalPlayer, positions: List<BlockPos>): List<PlaceClick> {
+    private fun chooseClicks(
+        level: ClientLevel, self: LocalPlayer, positions: List<BlockPos>, items: Int, now: Boolean
+    ): List<PlaceClick> {
+        val most = minOf(blocksPerTick.value.toInt(), items)
         val rules = PlaceRules(strictDirection.value, raytrace.value, airPlace.value)
         val clicks = mutableListOf<PlaceClick>()
-        for (pos in positions) {
-            if (clicks.size >= blocksPerTick.value.toInt()) break
-            val click = BlockPlacing.clickFor(level, self, pos, rules) ?: continue
-            clicks += click
-            PlacedBlocks.add(pos)
+        // What is really missing comes first.
+        val (missing, expected) = positions.partition { level.getBlockState(it).canBeReplaced() }
+        val left = limit.left
+        for (pos in missing) {
+            if (clicks.size >= minOf(most, left)) break
+            clicks += BlockPlacing.clickFor(level, self, pos, rules) ?: continue
+            PlacedBlocks.add(pos, isUnsent = !now)
+            placeTimer.restart()
         }
+        // The server refuses these as long as the old block is there, so nothing may count on them.
+        // A click on the block itself would put another one on top.
+        val expectedLeft = limit.left(predict.share.value)
+        for (pos in expected) {
+            if (clicks.size >= minOf(most, expectedLeft)) break
+            clicks += BlockPlacing.clickFor(level, self, pos, rules.withoutAir()) ?: continue
+        }
+        if (!now) PlaceLimit.plan(clicks.size)
         return clicks
     }
 

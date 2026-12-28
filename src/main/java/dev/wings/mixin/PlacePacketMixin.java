@@ -6,11 +6,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
-import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -42,16 +40,6 @@ public abstract class PlacePacketMixin {
         }
     }
 
-    @Inject(method = "handleBlockUpdate", at = @At("RETURN"))
-    private void wing$placeBlockUpdate(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
-        PlaceModules.INSTANCE.onBlockUpdate(this.level, packet.getPos());
-    }
-
-    @Inject(method = "handleChunkBlocksUpdate", at = @At("RETURN"))
-    private void wing$placeBlockUpdates(ClientboundSectionBlocksUpdatePacket packet, CallbackInfo ci) {
-        PlaceModules.INSTANCE.onBlockUpdate(this.level, null);
-    }
-
     @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE", target = THREAD_CHECK, shift = At.Shift.AFTER))
     private void wing$rememberPosition(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         LocalPlayer self = Minecraft.getInstance().player;
@@ -80,7 +68,7 @@ public abstract class PlacePacketMixin {
     )
     private void wing$placeCloseScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
         LocalPlayer self = Minecraft.getInstance().player;
-        if (self != null && PlaceModules.INSTANCE.closeScreen(self, packet.getContainerId())) {
+        if (self != null && PlaceModules.INSTANCE.closeScreen(self, packet)) {
             ci.cancel();
         }
     }

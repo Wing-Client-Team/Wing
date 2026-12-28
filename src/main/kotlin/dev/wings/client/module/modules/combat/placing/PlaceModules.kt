@@ -1,14 +1,14 @@
 package dev.wings.client.module.modules.combat
 
 import dev.wings.client.module.modules.player.SpeedMine
-import dev.wings.client.shared.PlacedBlocks
+import dev.wings.client.shared.HiddenScreens
 import dev.wings.client.shared.Shared
 import dev.wings.client.shared.Timer
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
-import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
+import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.item.Items
@@ -19,6 +19,7 @@ object PlaceModules {
     private const val JUST_MOVED = 100.0
     private const val RUBBER_BAND_DISTANCE = 1.0
     private const val LIFT = 0.5
+    private const val NEARBY = 8.0
 
     private val modules = mutableListOf<PlaceModule>()
     private val moveTimer = Timer()
@@ -62,10 +63,11 @@ object PlaceModules {
         if (entity is EndCrystal) active.forEach { it.onCrystal(level, self, entity) }
     }
 
-    fun onBlockUpdate(level: ClientLevel, pos: BlockPos?) {
-        if (pos != null) PlacedBlocks.onBlockUpdate(pos)
+    // Broken: blocks that were still there before.
+    fun onBlockUpdate(level: ClientLevel, broken: List<BlockPos>) {
         val self = Minecraft.getInstance().player ?: return
-        active.forEach { it.onBlockUpdate(level, self) }
+        val isNear = broken.any { it.closerToCenterThan(self.position(), NEARBY) }
+        active.forEach { it.onBlockUpdate(level, self, isNear) }
     }
 
     fun onMovedByServer(self: LocalPlayer, from: Vec3) {
@@ -78,7 +80,10 @@ object PlaceModules {
     }
 
     // Also happens when going to another dimension.
-    fun onRespawn() = active.forEach { it.setEnabled(false) }
+    fun onRespawn() {
+        HiddenScreens.forget()
+        active.forEach { it.setEnabled(false) }
+    }
 
     fun onEat(self: LocalPlayer) {
         if (!self.useItem.`is`(Items.CHORUS_FRUIT) || self.isShiftKeyDown) return
@@ -89,9 +94,10 @@ object PlaceModules {
     fun onPearl() = active.filter { it.autoDisable.pearl.value }.forEach { it.setEnabled(false) }
 
     // A click on something like a chest may open it. Returns true if the screen should not be shown.
-    fun closeScreen(self: LocalPlayer, id: Int): Boolean {
+    fun closeScreen(self: LocalPlayer, packet: ClientboundOpenScreenPacket): Boolean {
+        HiddenScreens.forget()
         if (active.none { it.hasJustPlaced }) return false
-        self.connection.send(ServerboundContainerClosePacket(id))
+        HiddenScreens.close(self, packet)
         return true
     }
 }

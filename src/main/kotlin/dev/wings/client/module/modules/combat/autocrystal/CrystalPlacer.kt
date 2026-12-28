@@ -2,6 +2,7 @@ package dev.wings.client.module.modules.combat
 
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.MovementPrediction
+import dev.wings.client.shared.PlacedBlocks
 import dev.wings.client.shared.ServerState
 import dev.wings.mixin.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
@@ -16,6 +17,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -54,6 +56,9 @@ object CrystalPlacer {
         // Without Sequential, only place where a crystal was just hit.
         val hitBase = CrystalState.hitBase
         if (CrystalPlace.sequential.value == CrystalSequential.NONE && hitBase != null && hitBase != spot.base) return
+
+        // The crystal would be there first, and is wider than a block.
+        if (PlacedBlocks.isComing(AABB(spot.base.above()).inflate(0.5, 0.0, 0.5).expandTowards(0.0, 1.0, 0.0))) return
 
         if (self.offhandItem.`is`(Items.END_CRYSTAL)) {
             place(level, self, spot.base, InteractionHand.OFF_HAND)

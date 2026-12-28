@@ -2,6 +2,7 @@ package dev.wings.mixin;
 
 import dev.wings.client.shared.Attacks;
 import dev.wings.client.shared.PacketQueue;
+import dev.wings.client.shared.PlaceLimit;
 import dev.wings.client.shared.ServerMovement;
 import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.protocol.Packet;
@@ -19,6 +20,7 @@ public abstract class SharedSendMixin {
             ci.cancel();
         } else {
             ServerMovement.INSTANCE.onSent(packet);
+            PlaceLimit.INSTANCE.onSent(packet);
         }
     }
 }
