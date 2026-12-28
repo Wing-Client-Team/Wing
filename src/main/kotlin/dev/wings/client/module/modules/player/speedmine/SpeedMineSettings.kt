@@ -12,7 +12,7 @@ enum class MineRebreak { NONE, FAST, INSTANT }
 
 enum class MineSwap { NONE, NORMAL, SILENT }
 
-enum class MineEfficiency { OFF, TICK, SLOW }
+enum class MineEfficiency { OFF, EARLY, TICK, SLOW }
 
 enum class MineBox { PLAIN, IN, OUT }
 
@@ -57,6 +57,11 @@ object MineRebreakGroup : SpeedMineGroup("Rebreak", "What to do when a block is 
     val holdingBest = toggle("Holding Best", false, "Only break again while you hold your fastest tool.")
         .apply { visibleIf = { isInstant } }
 
+    val predict = toggle(
+        "Predict", false,
+        "Break the next block before you even see it, so ping doesn't matter. Sends more packets. Not with Rotate."
+    ).apply { visibleIf = { isInstant } }
+
     val isInstant: Boolean
         get() = mode.value == MineRebreak.INSTANT
 }
@@ -71,9 +76,9 @@ object MineSwapGroup : SpeedMineGroup("Auto Swap", "Switch to your fastest tool.
     val swapBack = toggle("Swap Back", false, "Normal: go back to your item afterwards.")
     val efficiency = setting(
         EnumSetting(
-            "1.21", MineEfficiency.OFF, MineEfficiency.entries,
+            "1.21", MineEfficiency.EARLY, MineEfficiency.entries,
             "Servers since 1.21 notice Efficiency late. " +
-                "Tick: hold the tool longer, for Damage 1. Slow: ignore Efficiency."
+                "Early: take the tool out a tick early. Tick: hold it longer, for Damage 1. Slow: ignore Efficiency."
         )
     ).apply { visibleIf = { isSilent } }
     val alternative = toggle("Alternative", false, "Swap items instead of slots. Also finds tools in your inventory.")
@@ -83,6 +88,9 @@ object MineSwapGroup : SpeedMineGroup("Auto Swap", "Switch to your fastest tool.
 
     val isSilent: Boolean
         get() = mode.value == MineSwap.SILENT
+
+    val isEarly: Boolean
+        get() = isSilent && efficiency.value == MineEfficiency.EARLY
 
     val usesInventory: Boolean
         get() = isSilent && alternative.value

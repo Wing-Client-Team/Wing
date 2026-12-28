@@ -14,6 +14,9 @@ import kotlin.math.pow
 
 // Works out how fast tools mine.
 object SpeedMineTools {
+    // The server wants 0.7. A bit more, as it may be a few ticks behind.
+    private const val SAFELY_MINED = 0.75f
+
     fun canBreak(level: ClientLevel, self: LocalPlayer, pos: BlockPos): Boolean {
         val state = level.getBlockState(pos)
         if (state.isAir || state.getShape(level, pos).isEmpty) return false
@@ -41,6 +44,17 @@ object SpeedMineTools {
         val speed = toolSpeed(stack, state, !tooLate) * playerSpeed(self, onGround)
         val isRightTool = !state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state)
         return speed / hardness / if (isRightTool) 30f else 100f
+    }
+
+    // Whether the server would break the block even if it didn't notice Efficiency yet.
+    fun isMinedWithoutEfficiency(level: ClientLevel, self: LocalPlayer, target: MinedBlock, slot: Int): Boolean {
+        val state = level.getBlockState(target.pos)
+        val stack = self.inventory.getItem(slot)
+        val hardness = state.getDestroySpeed(level, target.pos)
+        val isRightTool = !state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state)
+        val perTick = toolSpeed(stack, state, false) * playerSpeed(self, self.onGround()) / hardness /
+            if (isRightTool) 30f else 100f
+        return perTick * target.age >= SAFELY_MINED
     }
 
     private fun toolSpeed(stack: ItemStack, state: BlockState, efficiency: Boolean): Float {

@@ -9,6 +9,12 @@ import net.minecraft.world.phys.Vec3
 class MinedBlock(val pos: BlockPos) {
     var progress = 0f
     var lastProgress = 0f
+
+    // How many ticks ago the server started counting.
+    var age = 0f
+
+    // Whether a tool with Efficiency isn't needed anymore. Remembered for when the block is gone.
+    var isMinedWithoutEfficiency = false
 }
 
 // Everything Speed Mine remembers between ticks.

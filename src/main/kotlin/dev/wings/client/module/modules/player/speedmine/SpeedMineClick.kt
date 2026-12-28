@@ -64,7 +64,10 @@ object SpeedMineClick {
         val fastest = SpeedMineTools.fastestSlot(self, level.getBlockState(pos))
         val held = self.inventory.selectedSlot
         val swap = MineSwapGroup.mode.value
-        val breaksAtOnce = (swap != MineSwap.NONE || fastest == held) &&
+        // Early waits a tick instead, if it takes Efficiency to break the block at once.
+        val isTooEarly = MineSwapGroup.isEarly && fastest != held &&
+            !SpeedMineTools.isMinedWithoutEfficiency(level, self, MinedBlock(pos).apply { age = 1f }, fastest)
+        val breaksAtOnce = (swap != MineSwap.NONE || fastest == held) && !isTooEarly &&
             SpeedMineTools.progressPerTick(level, self, pos, fastest) > SpeedMine.damage.value.toFloat()
         if (swap == MineSwap.NORMAL && fastest != held && MineSwapGroup.swapBack.value) SpeedMineState.returnSlot = held
         val putBack = if (breaksAtOnce || swap == MineSwap.NORMAL) SpeedMineActions.hold(self, fastest) else null
