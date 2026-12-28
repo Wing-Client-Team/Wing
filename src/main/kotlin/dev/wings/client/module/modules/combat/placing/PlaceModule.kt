@@ -167,7 +167,11 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
                 crystals.hit(self, crystal, slot, rotate.value)
             }
         }
-        placeAll(level, self, if (now || !resend.value) positions.filter { isUrgent(level, it) } else positions, slot, now)
+        // The answer to one block is two updates. Trying the others again for each would double the packets every time.
+        val wanted = positions.filter {
+            if (now) isUrgent(level, it) else resend.value || !PlacedBlocks.isWaiting(it)
+        }
+        placeAll(level, self, wanted, slot, now)
     }
 
     private fun hasJumped(self: LocalPlayer): Boolean {
@@ -225,8 +229,7 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         }
     }
 
-    // Really missing, and we didn't try yet. The answer to one block is two updates, so trying the others again for each
-    // of them would double the packets every time.
+    // Really missing, and we didn't try yet.
     private fun isUrgent(level: ClientLevel, pos: BlockPos): Boolean =
         level.getBlockState(pos).canBeReplaced() && !PlacedBlocks.isWaiting(pos)
 

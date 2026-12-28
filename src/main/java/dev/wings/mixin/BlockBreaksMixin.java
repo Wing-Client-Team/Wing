@@ -38,7 +38,10 @@ public abstract class BlockBreaksMixin {
         this.wing$remember(packet.getPos());
     }
 
-    @Inject(method = "handleChunkBlocksUpdate", at = @At(value = "INVOKE", target = THREAD_CHECK, shift = At.Shift.AFTER))
+    @Inject(
+        method = "handleChunkBlocksUpdate",
+        at = @At(value = "INVOKE", target = THREAD_CHECK, shift = At.Shift.AFTER)
+    )
     private void wing$beforeUpdates(ClientboundSectionBlocksUpdatePacket packet, CallbackInfo ci) {
         this.wing$solid.clear();
         packet.runUpdates((pos, state) -> this.wing$remember(pos));
