@@ -94,6 +94,12 @@ object SpeedMine : Module(
     // The server may have removed this block already, even if we still see it.
     fun hasJustBroken(pos: BlockPos): Boolean = enabled && SpeedMineBreaker.hasJustBroken(pos)
 
+    // Until the server answers, we can't use this block. If it's still there, the answer says so.
+    fun mayBeGone(pos: BlockPos): Boolean {
+        val self = Minecraft.getInstance().player ?: return false
+        return enabled && SpeedMineBreaker.mayBeGone(self, pos)
+    }
+
     // Only matters while mining. Otherwise the next click on a block would be ignored.
     fun onCrystalSwitch() {
         if (enabled && losesProgressOnSwitch && SpeedMineState.target != null) SpeedMineState.crystalSwitched = true
