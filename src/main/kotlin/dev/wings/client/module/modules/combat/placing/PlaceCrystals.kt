@@ -30,11 +30,12 @@ class PlaceCrystals {
     private val swordTimer = Timer()
     private var holdsSword = false
 
-    fun find(level: ClientLevel, positions: List<BlockPos>): EndCrystal? {
+    // New: also those that the settings say are too young.
+    fun find(level: ClientLevel, positions: List<BlockPos>, new: Boolean): EndCrystal? {
         if (!hitTimer.passed(CrystalBreak.delay.value)) return null
         return positions.firstNotNullOfOrNull { pos ->
             level.getEntitiesOfClass(EndCrystal::class.java, AABB(pos))
-                .firstOrNull { it.tickCount >= CrystalBreak.ticksExisted.value }
+                .firstOrNull { new || it.tickCount >= CrystalBreak.ticksExisted.value }
         }
     }
 

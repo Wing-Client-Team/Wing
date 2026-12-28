@@ -156,7 +156,9 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         if (positions.isEmpty()) return
         // Between ticks, there may have been a hit already.
         val canHit = attack.value && !(now && Attacks.hasAttacked)
-        val crystal = if (canHit) crystals.find(level, positions) else null
+        // We may hear about a crystal before the block it replaced. It wasn't in the way then, but it is now.
+        val isNew = !waits && CrystalBreak.instant.value != CrystalInstant.NONE
+        val crystal = if (canHit) crystals.find(level, positions, isNew) else null
         if (crystal != null) {
             if (!crystals.prepare(self)) return
             if (now) {
