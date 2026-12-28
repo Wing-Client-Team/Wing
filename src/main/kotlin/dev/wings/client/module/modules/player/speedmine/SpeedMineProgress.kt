@@ -64,7 +64,7 @@ object SpeedMineProgress {
         // Not while the block is gone, so we still know the right tool in the tick it is placed again.
         val slot = SpeedMineTools.fastestSlot(self, state)
         SpeedMineState.toolSlot = slot
-        target.isMinedWithoutEfficiency = SpeedMineTools.isMinedWithoutEfficiency(level, self, target, slot)
+        target.state = state
         SpeedMineState.perTick = SpeedMineTools.progressPerTick(level, self, target.pos, slot) * lag
         val history = SpeedMineState.groundHistory
         if (MineRebreakGroup.mode.value == MineRebreak.FAST && history.isNotEmpty()) {

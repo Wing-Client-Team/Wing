@@ -59,7 +59,7 @@ object MineRebreakGroup : SpeedMineGroup("Rebreak", "What to do when a block is 
 
     val predict = toggle(
         "Predict", false,
-        "Break the next block before you even see it, so ping doesn't matter. Sends more packets. Not with Rotate."
+        "Break the next block before you see it, so ping doesn't matter. Holds your tool longer. Not with Rotate."
     ).apply { visibleIf = { isInstant } }
 
     val isInstant: Boolean

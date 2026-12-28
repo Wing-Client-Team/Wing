@@ -14,6 +14,7 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
@@ -25,17 +26,29 @@ import net.minecraft.world.phys.Vec3
 // Breaks blocks as soon as they are mined.
 object SpeedMineBreaker {
     private const val HOLD_TICKS = 3
-    private const val EARLY_HOLD_TICKS = 1
     private const val RETRY_TICKS = 2
     private const val TOTEM_HEALTH = 4f
     private const val CRYSTAL_WAIT = 1000.0
     private const val JUST_BROKEN = 150.0
 
+    // Adding up small numbers doesn't end up exactly at 0.7.
+    private const val ROUNDING = 0.0001f
+
     // Predict gives up once the block hasn't changed for this long.
     private const val PREDICT_TIME = 5000.0
 
+    // While Predict holds the tool, wait this much longer than our ping for the block to change.
+    private const val PREDICT_HOLD = 150.0
+
     // The tool we took out a tick early, and what was in our hand before.
-    private class EarlyTool(val pos: BlockPos, val hand: Int, val item: Item, val slot: Int, val putBack: () -> Boolean)
+    private class EarlyTool(val target: MinedBlock, val hand: Int, val item: Item, val slot: Int) {
+        val pos = target.pos
+        val heldSlot = if (MineSwapGroup.usesInventory) hand else slot
+        var isUsed = false
+        var wasUsed = false
+
+        fun isInHand(self: LocalPlayer): Boolean = self.inventory.selectedSlot == heldSlot
+    }
 
     // While this is set, we hold the tool until the server has noticed it.
     private var letGo: (() -> Boolean)? = null
@@ -50,6 +63,10 @@ object SpeedMineBreaker {
 
     val isHoldingTool: Boolean
         get() = letGo != null
+
+    // Whether the last block still needs something. While looking, it only breaks after the player moved.
+    val isFinishing: Boolean
+        get() = early != null || isLooking
 
     fun hasJustBroken(pos: BlockPos): Boolean {
         return pos == brokenPos && !brokenTimer.passed(JUST_BROKEN)
@@ -67,6 +84,10 @@ object SpeedMineBreaker {
     }
 
     fun letGoOfTool() {
+        early?.let {
+            // Swapping items counted the hand as the fastest slot, but the tool goes back to its own.
+            if (it.pos == SpeedMineState.target?.pos) SpeedMineState.toolSlot = it.slot
+        }
         early = null
         val action = letGo ?: return
         if (action()) {
@@ -84,9 +105,38 @@ object SpeedMineBreaker {
             if (!isHoldingTool && !finishSecond(level, self)) advance(level, self)
             return
         }
-        if (tool.pos == SpeedMineState.target?.pos) advance(level, self)
-        // Something came in between, so we don't need the tool now.
-        if (early === tool && !isLooking) letGoOfTool()
+        tool.isUsed = false
+        val keepsPredicting = keepsPredicting(level, self, tool)
+        val canUse = tool.isInHand(self) && tool.pos == SpeedMineState.target?.pos
+        if (canUse && (!tool.wasUsed || keepsPredicting)) advance(level, self)
+        // Either something came in between, or the server has had a tick to break the block with it.
+        if (early === tool && !tool.isUsed && !keepsPredicting) {
+            if (tool.wasUsed && tool.isInHand(self)) breakAgain(level, self, tool)
+            letGoOfTool()
+        }
+    }
+
+    // Our first try may have arrived a tick too early, if the connection isn't steady.
+    private fun breakAgain(level: ClientLevel, self: LocalPlayer, tool: EarlyTool) {
+        val target = SpeedMineState.target
+        if (!countsStart || tool.target.wasBroken || (target != null && target !== tool.target)) return
+        if (!SpeedMineTools.canBreak(level, self, tool.pos)) return
+        val face = SpeedMineActions.face(level, self, tool.pos)
+        SpeedMineActions.send(level, Action.STOP_DESTROY_BLOCK, tool.pos, face)
+    }
+
+    // The server also counts the tick we started in. Only use that if we can try again: Fast starts over right away,
+    // and Rotate would have to look at the block once more.
+    private val countsStart: Boolean
+        get() = !MineRotateGroup.enabled && MineRebreakGroup.mode.value != MineRebreak.FAST
+
+    // The server doesn't need Efficiency anymore after a few seconds. Until then, breaking blocks we can't see yet only
+    // works while we hold the tool.
+    private fun keepsPredicting(level: ClientLevel, self: LocalPlayer, tool: EarlyTool): Boolean {
+        val target = SpeedMineState.target ?: return false
+        if (!tool.wasUsed || !tool.isInHand(self) || tool.pos != target.pos || !canPredict(target)) return false
+        if (SpeedMineTools.isMinedWithoutEfficiency(level, self, target, tool.heldSlot)) return false
+        return !changeTimer.passed(ServerState.ping(self) + PREDICT_HOLD)
     }
 
     private fun advance(level: ClientLevel, self: LocalPlayer) {
@@ -104,7 +154,9 @@ object SpeedMineBreaker {
 
         if (shouldLook(self, target)) lookAt(level, self, target.pos)
         val needsEarlyTool = needsEarlyTool(level, self, target)
-        val progress = if (needsEarlyTool) target.progress + SpeedMineState.perTick else target.progress
+        var progress = target.progress
+        if (needsEarlyTool) progress += SpeedMineState.perTick
+        if ((needsEarlyTool || early != null) && countsStart) progress += SpeedMineState.perTick + ROUNDING
         if (progress < SpeedMine.damage.value.toFloat()) return
         val delay = MineRebreakGroup.instantDelay.value * 1000.0
         if (MineRebreakGroup.isInstant && !SpeedMineState.instantTimer.passed(delay)) return
@@ -124,28 +176,44 @@ object SpeedMineBreaker {
         val item = self.mainHandItem.item
         val slot = SpeedMineState.toolSlot
         val putBack = SpeedMineActions.hold(self, slot) ?: return
-        letGo = putBack
-        early = EarlyTool(target.pos, hand, item, slot, putBack)
+        val tool = EarlyTool(target, hand, item, slot)
+        val usesInventory = MineSwapGroup.usesInventory
+        early = tool
+        // Don't let an older check undo this swap.
+        swapId++
+        letGo = {
+            // If the player switched meanwhile, stay on that slot.
+            val isDone = (!usesInventory && !tool.isInHand(self)) || putBack()
+            if (isDone && tool.wasUsed) CrystalMining.waitForBlock = false
+            isDone
+        }
     }
 
     // The server remembers what we mined, so it breaks the next block here as soon as we say so, even in the tick it
     // was placed. Waiting until we see the block would take as long as our ping.
     private fun predict(level: ClientLevel, self: LocalPlayer, target: MinedBlock) {
-        val rebreak = MineRebreakGroup
-        if (!rebreak.isInstant || !rebreak.predict.value || rebreak.assistant.value || MineRotateGroup.enabled) return
-        if (target.pos != brokenPos || rebreak.instantDelay.value > 0.0 || changeTimer.passed(PREDICT_TIME)) return
-        val slot = SpeedMineState.toolSlot
-        if (slot == -1) return
+        if (!canPredict(target)) return
         val hand = self.inventory.selectedSlot
+        val slot = if (early != null) hand else SpeedMineState.toolSlot
+        if (slot == -1) return
         if (slot != hand) {
-            // Holding the tool all the time would get in the way of everything else.
-            if (!MineSwapGroup.isSilent || !target.isMinedWithoutEfficiency) return
+            if (!MineSwapGroup.isSilent) return
+            if (!SpeedMineTools.isMinedWithoutEfficiency(level, self, target, slot)) return
+            // Switching would stop us from eating.
+            if (self.isUsingItem && self.usedItemHand == InteractionHand.MAIN_HAND) return
         }
         val putBack = SpeedMineActions.hold(self, slot) ?: return
         SpeedMineActions.send(
             level, Action.STOP_DESTROY_BLOCK, target.pos, SpeedMineActions.face(level, self, target.pos)
         )
         if (!putBack()) keepTool(putBack)
+    }
+
+    private fun canPredict(target: MinedBlock): Boolean {
+        val rebreak = MineRebreakGroup
+        if (!rebreak.isInstant || !rebreak.predict.value || rebreak.assistant.value) return false
+        if (MineRotateGroup.enabled) return false
+        return target.pos == brokenPos && rebreak.instantDelay.value <= 0.0 && !changeTimer.passed(PREDICT_TIME)
     }
 
     // The server has to know that we look at a block before we break it.
@@ -190,9 +258,9 @@ object SpeedMineBreaker {
         }
     }
 
-    private fun keepTool(putBack: () -> Boolean, ticks: Int = HOLD_TICKS) {
+    private fun keepTool(putBack: () -> Boolean) {
         letGo = putBack
-        SpeedMineTasks.later(ticks) { if (letGo === putBack) letGoOfTool() }
+        SpeedMineTasks.later(HOLD_TICKS) { if (letGo === putBack) letGoOfTool() }
     }
 
     // Goes back to the item from before Normal switched, once the block is gone.
@@ -256,17 +324,18 @@ object SpeedMineBreaker {
     private fun breakTarget(level: ClientLevel, self: LocalPlayer, target: MinedBlock) {
         val pos = target.pos
         val tool = early
-        early = null
         val hand = tool?.hand ?: self.inventory.selectedSlot
         val handItem = tool?.item ?: self.mainHandItem.item
-        val slot = tool?.slot ?: SpeedMineState.toolSlot
+        val slot = tool?.heldSlot ?: SpeedMineState.toolSlot
         val swap = MineSwapGroup.mode.value
         val rebreak = MineRebreakGroup.mode.value
         val isOwnShulker = SpeedMineProgress.isOwnShulker(level, pos)
 
-        var putBack: (() -> Boolean)? = tool?.putBack ?: { true }
+        var putBack: (() -> Boolean)? = { true }
         if (tool != null) {
-            // Already in our hand.
+            // Already in our hand. Stays there for another tick.
+            tool.isUsed = true
+            tool.wasUsed = true
         } else if (swap == MineSwap.NONE || slot == -1 || slot == hand) {
             if (rebreak == MineRebreak.INSTANT && MineRebreakGroup.holdingBest.value && slot != hand) return
         } else {
@@ -283,7 +352,7 @@ object SpeedMineBreaker {
         changeTimer.restart()
         if (SpeedMine.swing.value) SpeedMineActions.sendSwing(self)
         // Don't send our position here. Servers kick players who send it twice in a tick.
-        SpeedMineReply.start(pos)
+        SpeedMineReply.start(self, pos)
         val face = SpeedMineActions.face(level, self, pos)
         SpeedMineActions.send(level, Action.STOP_DESTROY_BLOCK, pos, face)
         if (rebreak == MineRebreak.FAST) {
@@ -293,18 +362,15 @@ object SpeedMineBreaker {
             SpeedMineState.target = null
         }
 
-        if (swap == MineSwap.SILENT && slot != -1) {
+        if (tool == null && swap == MineSwap.SILENT && slot != -1) {
             val undo = {
                 val isDone = putBack()
                 if (isDone) CrystalMining.waitForBlock = false
                 isDone
             }
-            when {
-                tool != null -> keepTool(undo, EARLY_HOLD_TICKS)
-                MineSwapGroup.efficiency.value == MineEfficiency.TICK || !undo() -> keepTool(undo)
-            }
-            if (MineSwapGroup.alternative.value) checkHandLater(self, hand, handItem, slot)
+            if (MineSwapGroup.efficiency.value == MineEfficiency.TICK || !undo()) keepTool(undo)
         }
+        if (MineSwapGroup.usesInventory && slot != -1) checkHandLater(self, hand, handItem, tool?.slot ?: slot)
         if (rebreak != MineRebreak.INSTANT || isOwnShulker) SpeedMineActions.reset(level, self)
     }
 
@@ -312,8 +378,12 @@ object SpeedMineBreaker {
     private fun checkHandLater(self: LocalPlayer, hand: Int, item: Item, slot: Int) {
         val id = ++swapId
         SpeedMineTasks.later(HOLD_TICKS) {
-            if (id == swapId && self.inventory.getItem(hand).item !== item) {
-                ItemSwap.exchange(self, slot, hand)
+            if (id != swapId) return@later
+            if (isHoldingTool) {
+                checkHandLater(self, hand, item, slot)
+            } else if (self.inventory.getItem(hand).item !== item && !ItemSwap.exchange(self, slot, hand)) {
+                // A chest is open. Try again once it's closed, unless the player moved the items.
+                if (self.inventory.getItem(slot).item === item) checkHandLater(self, hand, item, slot)
             }
         }
     }

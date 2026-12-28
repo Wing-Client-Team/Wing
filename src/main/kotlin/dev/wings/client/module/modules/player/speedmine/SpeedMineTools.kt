@@ -48,9 +48,10 @@ object SpeedMineTools {
 
     // Whether the server would break the block even if it didn't notice Efficiency yet.
     fun isMinedWithoutEfficiency(level: ClientLevel, self: LocalPlayer, target: MinedBlock, slot: Int): Boolean {
-        val state = level.getBlockState(target.pos)
+        val state = target.state ?: level.getBlockState(target.pos)
         val stack = self.inventory.getItem(slot)
         val hardness = state.getDestroySpeed(level, target.pos)
+        if (hardness < 0f) return false
         val isRightTool = !state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state)
         val perTick = toolSpeed(stack, state, false) * playerSpeed(self, self.onGround()) / hardness /
             if (isRightTool) 30f else 100f
