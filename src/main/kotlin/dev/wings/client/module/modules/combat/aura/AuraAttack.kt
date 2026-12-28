@@ -140,6 +140,7 @@ object AuraAttack {
 
     // Hits deal more damage while falling, so wait when we go up or have just landed and might jump again.
     private fun shouldWaitForCrit(self: LocalPlayer, target: Entity): Boolean {
+        if (Criticals.hitsWhileRising) return false
         val rising = !self.onGround() && self.fallDistance <= 0.0
         val landed = self.onGround() && Aura.groundTicks <= LANDING_TICKS
         return (rising || landed) && target is LivingEntity && canCrit(self)
