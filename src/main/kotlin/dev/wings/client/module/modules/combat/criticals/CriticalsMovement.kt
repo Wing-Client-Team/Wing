@@ -64,7 +64,12 @@ object CriticalsMovement {
         return !prepare(self)
     }
 
+    // Whether the next movement packet is needed for a hit.
+    val isBusy: Boolean
+        get() = raised != null || raising != null || isLowering
+
     fun reset() {
+        CriticalsJump.reset()
         raised = null
         isUsedUp = false
         isReady = null
@@ -73,9 +78,11 @@ object CriticalsMovement {
         turn = null
     }
 
-    fun afterSend() {
+    fun afterSend(self: LocalPlayer) {
         val wasSent = ServerMovement.wasChanged
         raised = raising.takeIf { wasSent }
+        CriticalsJump.tick()
+        if (raised != null) CriticalsJump.start(self)
         // If something kept the last try from working, don't hold back the hit any longer.
         isUsedUp = isLowering || (raising != null && !wasSent)
         isReady = null

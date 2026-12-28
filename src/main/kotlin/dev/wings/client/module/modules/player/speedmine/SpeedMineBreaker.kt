@@ -1,5 +1,7 @@
 package dev.wings.client.module.modules.player
 
+import dev.wings.client.module.modules.combat.CriticalsJump
+import dev.wings.client.module.modules.combat.CriticalsMovement
 import dev.wings.client.module.modules.combat.CrystalMining
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.ItemSwap
@@ -7,6 +9,7 @@ import dev.wings.client.shared.PacketQueue
 import dev.wings.client.shared.Players
 import dev.wings.client.shared.RotationPriority
 import dev.wings.client.shared.Rotations
+import dev.wings.client.shared.ServerMovement
 import dev.wings.client.shared.ServerState
 import dev.wings.client.shared.Timer
 import net.minecraft.client.multiplayer.ClientLevel
@@ -40,6 +43,9 @@ object SpeedMineBreaker {
     // While Predict holds the tool, wait this much longer than our ping for the block to change.
     private const val PREDICT_HOLD = 150.0
 
+    // What the server wants to be mined.
+    private const val MIN_DAMAGE = 0.7f
+
     // The tool we took out a tick early, and what was in our hand before.
     private class EarlyTool(val target: MinedBlock, val hand: Int, val item: Item, val slot: Int) {
         val pos = target.pos
@@ -56,6 +62,7 @@ object SpeedMineBreaker {
     private var early: EarlyTool? = null
 
     private var isLooking = false
+    private var waitsForMove = false
     private var brokenPos: BlockPos? = null
     private val brokenTimer = Timer()
     private var hasNews = false
@@ -67,7 +74,7 @@ object SpeedMineBreaker {
 
     // Whether the last block still needs something. While looking, it only breaks after the player moved.
     val isFinishing: Boolean
-        get() = early != null || isLooking
+        get() = early != null || isLooking || waitsForMove
 
     fun hasJustBroken(pos: BlockPos): Boolean {
         return pos == brokenPos && !brokenTimer.passed(JUST_BROKEN)
@@ -117,6 +124,7 @@ object SpeedMineBreaker {
         val keepsPredicting = keepsPredicting(level, self, tool)
         val canUse = tool.isInHand(self) && tool.pos == SpeedMineState.target?.pos
         if (canUse && (!tool.wasUsed || keepsPredicting)) advance(level, self)
+        if (waitsForMove) return
         // Either something came in between, or the server has had a tick to break the block with it.
         if (early === tool && !tool.isUsed && !keepsPredicting) {
             if (tool.wasUsed && tool.isInHand(self)) breakAgain(level, self, tool)
@@ -169,7 +177,43 @@ object SpeedMineBreaker {
         val delay = MineRebreakGroup.instantDelay.value * 1000.0
         if (MineRebreakGroup.isInstant && !SpeedMineState.instantTimer.passed(delay)) return
         if (MineRebreakGroup.assistant.value && isWaitingForCrystal(level, self, target.pos)) return
-        if (needsEarlyTool) takeEarly(self, target) else onceLooking { breakTarget(level, self, target) }
+        if (needsEarlyTool) return takeEarly(self, target)
+        if (seemsInAir(self)) return breakAfterMove(level, self, target)
+        if (isRefusedInAir(level, self, target)) return
+        onceLooking { breakTarget(level, self, target) }
+    }
+
+    // Criticals makes the server think that we jump.
+    private fun seemsInAir(self: LocalPlayer): Boolean {
+        return self.onGround() && (!ServerMovement.lastOnGround || CriticalsJump.isInAir)
+    }
+
+    // Tells the server that we stand on the ground, unless Criticals needs the next packet.
+    private fun touchGround(self: LocalPlayer): Boolean {
+        if (CriticalsMovement.isBusy) return false
+        ServerMovement.change(self.y, onGround = true)
+        return true
+    }
+
+    // The server only believes that we stand on the ground right after we say so.
+    private fun breakAfterMove(level: ClientLevel, self: LocalPlayer, target: MinedBlock) {
+        val tool = early
+        waitsForMove = true
+        touchGround(self)
+        ServerMovement.afterSending {
+            val isSame = SpeedMine.enabled && SpeedMineState.target === target && early === tool
+            // Criticals may have used the packet. Then we try again in the next tick.
+            if (isSame && ServerMovement.lastOnGround) breakTarget(level, self, target)
+        }
+    }
+
+    // When we break a block, the server only looks at where we are right now. In the air, everything we mined counts less.
+    private fun isRefusedInAir(level: ClientLevel, self: LocalPlayer, target: MinedBlock): Boolean {
+        if (ServerMovement.lastOnGround) return false
+        val slot = early?.heldSlot ?: SpeedMineState.toolSlot
+        if (slot == -1) return false
+        val perTick = SpeedMineTools.progressPerTick(level, self, target.pos, slot, onGround = false, willHold = true)
+        return perTick * target.age < MIN_DAMAGE
     }
 
     // The server only notices Efficiency in the tick after we take the tool out.
@@ -231,6 +275,7 @@ object SpeedMineBreaker {
 
     fun startTick() {
         isLooking = false
+        waitsForMove = false
     }
 
     // The server breaks this block itself. We only have to hold the right tool at that moment.
@@ -238,6 +283,7 @@ object SpeedMineBreaker {
         val second = SpeedMineState.second ?: return false
         if (second.pos == SpeedMineState.target?.pos || second.progress < 1f) return false
         if (Players.health(self) <= TOTEM_HEALTH && self.mainHandItem.`is`(Items.TOTEM_OF_UNDYING)) return false
+        if (seemsInAir(self) && !touchGround(self)) return false
 
         lookAt(level, self, second.pos)
         onceLooking {

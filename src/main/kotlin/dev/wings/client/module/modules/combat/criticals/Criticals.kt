@@ -65,7 +65,7 @@ object Criticals : Module(
         get() = enabled && mode.value == CriticalsMode.GRIM
 
     init {
-        Shared.onAfterSend { CriticalsMovement.afterSend() }
+        Shared.onAfterSend(CriticalsMovement::afterSend)
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             waitingTarget = null
             isLastTick = false
