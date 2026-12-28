@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.Attacks
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.ServerState
@@ -51,6 +52,8 @@ object CrystalBreaker {
             hasHit = false
             return
         }
+        // Another module did, or the player. More than one hit per tick doesn't look like a player.
+        if (Attacks.hasAttacked) return
         val target = CrystalState.target ?: return
         if (!CrystalBreak.enabled || CrystalSwap.isPenalized || CrystalRules.isInvincible(self, target)) return
         if (!CrystalState.hitTimer.passed(CrystalBreak.delay.value)) return

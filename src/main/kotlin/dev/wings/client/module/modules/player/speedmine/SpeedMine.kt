@@ -42,6 +42,11 @@ object SpeedMine : Module(
     )
     val range = setting(NumberSetting("Range", 5.2, 1.0, 6.0, 0.1, "b", "How far away you can mine."))
     val extraBreak = setting(BooleanSetting("Extra Break", false, "Mine two blocks at once."))
+    val queue = setting(
+        BooleanSetting(
+            "Queue", false, "Click more blocks while mining to mine them next. Click one again to remove it."
+        )
+    )
     val tpsSync = setting(BooleanSetting("TPS Sync", true, "Mine slower when the server lags."))
     val swing = setting(BooleanSetting("Swing", true, "Swing your hand when you start and finish."))
 
@@ -88,6 +93,12 @@ object SpeedMine : Module(
 
     // The server may have removed this block already, even if we still see it.
     fun hasJustBroken(pos: BlockPos): Boolean = enabled && SpeedMineBreaker.hasJustBroken(pos)
+
+    // Until the server answers, we can't use this block. If it's still there, the answer says so.
+    fun mayBeGone(pos: BlockPos): Boolean {
+        val self = Minecraft.getInstance().player ?: return false
+        return enabled && SpeedMineBreaker.mayBeGone(self, pos)
+    }
 
     // Only matters while mining. Otherwise the next click on a block would be ignored.
     fun onCrystalSwitch() {
@@ -137,6 +148,7 @@ object SpeedMine : Module(
             SpeedMineActions.forget(level, self)
         }
         SpeedMineBreaker.tick(level, self)
+        SpeedMineQueue.tick(level, self)
     }
 
     // Called by the mixin after the server was told where we are and where we look.

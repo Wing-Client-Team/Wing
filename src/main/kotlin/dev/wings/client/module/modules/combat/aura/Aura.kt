@@ -82,13 +82,19 @@ object Aura : Module(
             AuraTargeting.aimAt(self, target)?.let { Rotations.lookAt(it, RotationPriority.LOW) }
         }
         val hit = AuraAttack.prepare(self, target)
+        val isTooEarly = if (hit != null) {
+            Criticals.delays(self, target)
+        } else {
+            AuraAttack.prepare(self, target, ticksAhead = 1) != null && Criticals.prepareEarly(self, target)
+        }
+        if (isTooEarly && AuraRotate.enabled) Rotations.reserveNextTick()
         return {
             AuraAttack.drawSwordAgainstWeakness(self, target)
             if (!hasAttacked && hit != null) {
                 // Another module may have turned us somewhere else, so ask for the next tick instead of missing.
                 if (AuraRotate.enabled && Rotations.wasOverruled(self, target.boundingBox, RotationPriority.LOW)) {
                     Rotations.reserveNextTick()
-                } else {
+                } else if (!isTooEarly) {
                     hit()
                 }
             }

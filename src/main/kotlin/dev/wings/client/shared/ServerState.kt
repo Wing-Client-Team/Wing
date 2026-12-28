@@ -18,6 +18,10 @@ object ServerState {
     private val answerTimer = Timer()
     private var lastTimePacket: Long? = null
 
+    // Written by the network thread.
+    @Volatile
+    private var lastPacket = System.nanoTime()
+
     // 1 when the server runs at full speed, lower when it lags.
     val speed: Double
         get() = if (tickRates.isEmpty()) 1.0 else (tickRates.average() / 20.0).coerceAtLeast(0.05)
@@ -40,6 +44,9 @@ object ServerState {
         return FOOTER_PING.find(footer.string)?.groupValues?.get(1)?.toIntOrNull() ?: 0
     }
 
+    // In milliseconds. Grows when the connection is gone.
+    fun timeSinceLastPacket(): Double = (System.nanoTime() - lastPacket) / 1_000_000.0
+
     // How long the player has been on the server for as far as we know, in milliseconds.
     fun timeSinceJoin(player: Player): Long? = joinTimes[player.uuid]?.let { System.currentTimeMillis() - it }
 
@@ -50,6 +57,11 @@ object ServerState {
         val players = self.connection.onlinePlayers.map { it.profile.id }.toSet()
         joinTimes.keys.retainAll(players)
         players.forEach { joinTimes.putIfAbsent(it, System.currentTimeMillis()) }
+    }
+
+    // Called by the mixin on the network thread.
+    fun onReceive() {
+        lastPacket = System.nanoTime()
     }
 
     // Called by the mixin. The server sends the time once every 20 ticks.

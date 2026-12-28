@@ -29,6 +29,7 @@ object SpeedMineProgress {
         }
         target.lastProgress = target.progress
         countTarget(level, self, target, lag)
+        target.age += lag
     }
 
     fun isOwnShulker(level: ClientLevel, pos: BlockPos): Boolean {
@@ -63,6 +64,7 @@ object SpeedMineProgress {
         // Not while the block is gone, so we still know the right tool in the tick it is placed again.
         val slot = SpeedMineTools.fastestSlot(self, state)
         SpeedMineState.toolSlot = slot
+        target.state = state
         SpeedMineState.perTick = SpeedMineTools.progressPerTick(level, self, target.pos, slot) * lag
         val history = SpeedMineState.groundHistory
         if (MineRebreakGroup.mode.value == MineRebreak.FAST && history.isNotEmpty()) {

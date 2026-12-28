@@ -3,12 +3,22 @@ package dev.wings.client.module.modules.player
 import dev.wings.client.shared.Timer
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
+import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
 
 // A block and how much of it is mined, from 0 to 1.
 class MinedBlock(val pos: BlockPos) {
     var progress = 0f
     var lastProgress = 0f
+
+    // How many ticks ago the server started counting.
+    var age = 0f
+
+    // What it was made of when we last saw it.
+    var state: BlockState? = null
+
+    // Whether the server has broken it at least once.
+    var wasBroken = false
 }
 
 // Everything Speed Mine remembers between ticks.
@@ -26,6 +36,9 @@ object SpeedMineState {
 
     // The block the player clicked. Fast goes back to it after breaking it.
     var selected: BlockPos? = null
+
+    // Blocks to mine after this one.
+    val queue = LinkedHashSet<BlockPos>()
 
     // With Extra Break, the server finishes this block on its own.
     var second: MinedBlock? = null
@@ -68,6 +81,7 @@ object SpeedMineState {
         breakTimer.clear()
         selected = null
         second = null
+        queue.clear()
         returnSlot = -1
         isCounting = true
         crystalSwitched = false

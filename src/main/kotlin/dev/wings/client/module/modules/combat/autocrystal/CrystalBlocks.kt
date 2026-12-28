@@ -20,7 +20,9 @@ object CrystalBlocks {
 
     fun isBase(level: ClientLevel, pos: BlockPos): Boolean {
         val state = level.getBlockState(pos)
-        return state.`is`(Blocks.OBSIDIAN) || state.`is`(Blocks.BEDROCK)
+        if (!state.`is`(Blocks.OBSIDIAN) && !state.`is`(Blocks.BEDROCK)) return false
+        // Speed Mine may have broken it already, even if we still see it.
+        return !SpeedMine.mayBeGone(pos)
     }
 
     // Whether there is room for a crystal. Crystals we can hit don't count, as they will be gone.

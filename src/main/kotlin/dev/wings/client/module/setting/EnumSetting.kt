@@ -1,5 +1,10 @@
 package dev.wings.client.module.setting
     
+// For enums that should be shown as something else than their name.
+interface Labeled {
+    val label: String
+}
+
 // A setting that cycles thru a fixed list of enums.
 class EnumSetting<T : Enum<T>>(
     name: String,
@@ -36,6 +41,7 @@ class EnumSetting<T : Enum<T>>(
     fun displayValue(): String = display(value)
 
     fun display(candidate: T): String {
+        if (candidate is Labeled) return candidate.label
         return candidate.name
             .lowercase()
             .split('_')

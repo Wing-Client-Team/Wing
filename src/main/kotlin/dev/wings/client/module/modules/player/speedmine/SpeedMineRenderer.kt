@@ -39,6 +39,7 @@ object SpeedMineRenderer {
     }
 
     private fun render(frame: Frame) {
+        SpeedMineState.queue.forEach { renderQueued(frame, it) }
         val target = SpeedMineState.target
         val second = SpeedMineState.second
         if (SpeedMine.extraBreak.value && second != null && second.pos != target?.pos &&
@@ -73,6 +74,13 @@ object SpeedMineRenderer {
         val outline = color(MineRenderGroup.outline.value, progress, MineRenderGroup.outlineOpacity.value * opacity)
         // Through walls, as the box can be inside the block.
         BoxRenderer.draw(box.move(pos), fill, outline, MineRenderGroup.lineWidth.value)
+    }
+
+    private fun renderQueued(frame: Frame, pos: BlockPos) {
+        val shape = frame.level.getBlockState(pos).getShape(frame.level, pos)
+        if (shape.isEmpty) return
+        val outline = color(MineRenderGroup.outline.value, 0.0, MineRenderGroup.outlineOpacity.value)
+        BoxRenderer.draw(shape.bounds().move(pos), 0, outline, MineRenderGroup.lineWidth.value)
     }
 
     private fun resize(box: AABB, progress: Double): AABB {
