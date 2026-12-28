@@ -87,7 +87,10 @@ object CriticalsMovement {
     private fun decide(self: LocalPlayer): Boolean {
         if (Criticals.mode.value == CriticalsMode.GRIM) {
             val last = ServerMovement.lastY ?: return true
-            lower(self, min(self.y, last - GRIM_DROP), 0f)
+            // Once we fell, keep the height until the hit. If we went down more every tick, the server would
+            // move us back into the ground after a while, and we would fall into it again and again.
+            val hasFallen = ServerMovement.wasChanged && !ServerMovement.lastOnGround && last < self.y
+            lower(self, min(self.y, if (hasFallen) last else last - GRIM_DROP), 0f)
             return true
         }
         raised?.let {
@@ -109,7 +112,7 @@ object CriticalsMovement {
     // Going up would make the server forget the fall, for example after a step or a jump.
     private fun lower(self: LocalPlayer, y: Double, turn: Float) {
         val last = ServerMovement.lastY ?: return
-        if (y < last) moveTo(self, y, turn)
+        if (y <= last) moveTo(self, y, turn)
     }
 
     private fun moveTo(self: LocalPlayer, y: Double, turn: Float): Boolean {
