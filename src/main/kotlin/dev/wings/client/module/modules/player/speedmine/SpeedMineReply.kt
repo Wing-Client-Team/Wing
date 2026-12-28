@@ -29,6 +29,7 @@ object SpeedMineReply {
 
     // Called by the mixin.
     fun onBlockUpdate(pos: BlockPos, state: BlockState) {
+        SpeedMineBreaker.onBlockUpdate(pos)
         if (!state.isAir) return
         if (pos == waiting) clear()
         // Whoever places a shulker box here next, it may not be ours.

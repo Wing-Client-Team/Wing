@@ -17,6 +17,8 @@ object Shared {
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
             ServerState.reset()
             ItemSwap.reset()
+            PacketQueue.reset()
+            Attacks.reset()
             ServerMovement.reset()
             InventoryClicks.reset()
         }
@@ -38,9 +40,10 @@ object Shared {
 
     fun afterSend(self: LocalPlayer) {
         Rotations.afterSend(self)
-        PacketQueue.release(self)
+        PacketQueue.releaseAll(self)
         InventoryClicks.afterSend(self)
         ServerMovement.afterSend()
         afterSend.forEach { it(self) }
+        Attacks.reset()
     }
 }
