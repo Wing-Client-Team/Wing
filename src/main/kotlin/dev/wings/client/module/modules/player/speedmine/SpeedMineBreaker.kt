@@ -58,6 +58,7 @@ object SpeedMineBreaker {
     private var isLooking = false
     private var brokenPos: BlockPos? = null
     private val brokenTimer = Timer()
+    private var hasNews = false
     private val changeTimer = Timer()
     private var swapId = 0
 
@@ -72,6 +73,11 @@ object SpeedMineBreaker {
         return pos == brokenPos && !brokenTimer.passed(JUST_BROKEN)
     }
 
+    // Whether the server may have removed this block, but hasn't told us about it yet.
+    fun mayBeGone(self: LocalPlayer, pos: BlockPos): Boolean {
+        return pos == brokenPos && !hasNews && !brokenTimer.passed(ServerState.ping(self) + JUST_BROKEN)
+    }
+
     fun clear() {
         letGo = null
         early = null
@@ -80,7 +86,9 @@ object SpeedMineBreaker {
 
     // Called by the mixin.
     fun onBlockUpdate(pos: BlockPos) {
-        if (pos == brokenPos) changeTimer.restart()
+        if (pos != brokenPos) return
+        changeTimer.restart()
+        hasNews = true
     }
 
     fun letGoOfTool() {
@@ -349,6 +357,7 @@ object SpeedMineBreaker {
         SpeedMineState.breakTimer.restart()
         brokenPos = pos
         brokenTimer.restart()
+        hasNews = false
         changeTimer.restart()
         if (SpeedMine.swing.value) SpeedMineActions.sendSwing(self)
         // Don't send our position here. Servers kick players who send it twice in a tick.
