@@ -90,14 +90,14 @@ object AuraAttack {
     }
 
     // From 0 to 1. With TPS Sync, the ticks the server is missing are taken off.
-    fun charge(self: LocalPlayer): Float {
+    fun charge(self: LocalPlayer, ticksAhead: Int = 0): Float {
         val missing = if (Aura.tpsSync.value) FULL_TICK_RATE * (1.0 - 1.0 / ServerState.scaled(1.0)) else 0.0
-        return self.getAttackStrengthScale((CHARGE_OFFSET - missing).toFloat())
+        return self.getAttackStrengthScale((CHARGE_OFFSET - missing + ticksAhead).toFloat())
     }
 
     // Returns the hit, or null if this is not the time for it.
-    fun prepare(self: LocalPlayer, target: Entity): (() -> Unit)? {
-        if (!isCharged(self, target) || !AuraTargeting.isInRange(self, target)) return null
+    fun prepare(self: LocalPlayer, target: Entity, ticksAhead: Int = 0): (() -> Unit)? {
+        if (!isCharged(self, target, ticksAhead) || !AuraTargeting.isInRange(self, target)) return null
         if (shouldWaitForCrit(self, target)) return null
 
         val weapon = if (AuraWeapons.swaps) ItemSwap.findHotbar(self, ::isSwordOrAxe) else null
@@ -131,11 +131,11 @@ object AuraAttack {
         }
     }
 
-    private fun isCharged(self: LocalPlayer, target: Entity): Boolean {
+    private fun isCharged(self: LocalPlayer, target: Entity, ticksAhead: Int): Boolean {
         // Mobs like chickens die from a weak hit too.
         val isEasyKill = target is LivingEntity && target !is Player &&
             AuraTargeting.health(target) <= WEAK_HEALTH && target.maxHealth <= WEAK_MAX_HEALTH
-        return isEasyKill || charge(self) >= Aura.delay.value
+        return isEasyKill || charge(self, ticksAhead) >= Aura.delay.value
     }
 
     // Hits deal more damage while falling, so wait when we go up or have just landed and might jump again.

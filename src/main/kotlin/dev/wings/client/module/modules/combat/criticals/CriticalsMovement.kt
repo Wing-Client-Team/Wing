@@ -48,7 +48,7 @@ object CriticalsMovement {
     // Whether we are in a place where the mode works.
     fun canFall(self: LocalPlayer): Boolean {
         val mode = Criticals.mode.value
-        val isAnarchy = mode == CriticalsMode.`2B2T`
+        val isAnarchy = mode == CriticalsMode.ANARCHY
         if ((Criticals.pauseOnMove.value || isAnarchy) && (self.xxa != 0f || self.zza != 0f)) return false
         if (isAnarchy) return self.onGround() && areFeetInBlock(self)
         if (mode == CriticalsMode.GRIM && !self.onGround()) return true
@@ -57,6 +57,21 @@ object CriticalsMovement {
 
     // Changes the next movement packet. Returns whether the hit can follow it, even if it won't be critical.
     fun prepare(self: LocalPlayer): Boolean = isReady ?: decide(self).also { isReady = it }
+
+    // Goes up already, for a hit that is ready in the next tick. Returns whether it did.
+    fun prepareEarly(self: LocalPlayer): Boolean {
+        if (Criticals.mode.value == CriticalsMode.GRIM || raised != null || isUsedUp) return false
+        return !prepare(self)
+    }
+
+    fun reset() {
+        raised = null
+        isUsedUp = false
+        isReady = null
+        raising = null
+        isLowering = false
+        turn = null
+    }
 
     fun afterSend() {
         val wasSent = ServerMovement.wasChanged
@@ -83,7 +98,7 @@ object CriticalsMovement {
         if (isUsedUp) return true
         val heights = when (Criticals.mode.value) {
             CriticalsMode.NCP -> if (isInWeb(self)) NCP_WEB else NCP
-            CriticalsMode.`2B2T` -> ANARCHY
+            CriticalsMode.ANARCHY -> ANARCHY
             else -> PACKET
         }
         if (!moveTo(self, self.y + heights.up, TURN)) return true
@@ -102,7 +117,7 @@ object CriticalsMovement {
         ServerMovement.change(y, onGround = false)
         this.turn = when (Criticals.mode.value) {
             CriticalsMode.GRIM -> 0f
-            CriticalsMode.`2B2T` -> turn
+            CriticalsMode.ANARCHY -> turn
             else -> null
         }
         return true

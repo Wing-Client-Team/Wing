@@ -19,6 +19,12 @@ public abstract class CriticalsPlayerMixin {
         Criticals.INSTANCE.beforeSend((LocalPlayer) (Object) this);
     }
 
+    // Before anything else is sent, like hits that were held.
+    @Inject(method = "sendChanges", at = @At("RETURN"), order = 400)
+    private void wing$criticalsHit(CallbackInfo ci) {
+        Criticals.INSTANCE.afterSend((LocalPlayer) (Object) this);
+    }
+
     // After the shared parts changed the height, and before Aura moves us up.
     @ModifyArg(
         method = "sendPosition",

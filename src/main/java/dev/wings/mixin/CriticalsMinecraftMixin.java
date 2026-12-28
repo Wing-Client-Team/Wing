@@ -16,6 +16,6 @@ public abstract class CriticalsMinecraftMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V")
     )
     private boolean wing$criticalsPunch(ClientPacketListener connection, Packet<?> packet) {
-        return !Criticals.INSTANCE.isWaiting();
+        return !Criticals.INSTANCE.takePunch();
     }
 }

@@ -16,6 +16,7 @@
     "BlockSelectionLevelRendererMixin",
     "CriticalsGameModeMixin",
     "CriticalsMinecraftMixin",
+    "CriticalsPacketMixin",
     "CriticalsPlayerMixin",
     "ElytraFlyInputMixin",
     "ElytraFlyMoveMixin",
