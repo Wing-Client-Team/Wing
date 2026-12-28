@@ -11,6 +11,9 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.Enchantments
 
+// What we want right now, besides the settings.
+class ArmorNeeds(val bareHead: Boolean, val elytra: Boolean)
+
 // Tells how good a piece of armor is.
 object ArmorScore {
     // For things we shouldn't wear, and for an empty slot.
@@ -22,14 +25,15 @@ object ArmorScore {
     private const val OTHER_LEVEL = 0.1
     private const val ELYTRA_BREAKS = 1
 
-    fun of(self: LocalPlayer, stack: ItemStack, slot: EquipmentSlot, bareHead: Boolean): Double {
+    fun of(self: LocalPlayer, stack: ItemStack, slot: EquipmentSlot, needs: ArmorNeeds): Double {
         if (stack.isEmpty) return UNUSABLE
         if (ArmorSafe.enabled && ItemInfo.durability(stack) < ArmorSafe.amount.value) return UNUSABLE
         if (!ArmorPreferences.bindingCurse.value && isBound(stack)) return UNUSABLE
         if (ItemInfo.armorSlot(self, stack) != slot) return UNUSABLE
+        if (slot == EquipmentSlot.CHEST && ArmorElytra.isWornOut(stack)) return UNUSABLE
         // Checked first, as servers can give an elytra armor points.
-        if (slot == EquipmentSlot.CHEST && ItemInfo.isElytra(stack)) return elytra(stack)
-        if (slot == EquipmentSlot.HEAD && bareHead) return UNUSABLE
+        if (slot == EquipmentSlot.CHEST && stack.`is`(Items.ELYTRA)) return elytra(stack, needs)
+        if (slot == EquipmentSlot.HEAD && needs.bareHead) return UNUSABLE
         return armor(stack, slot)
     }
 
@@ -55,10 +59,10 @@ object ArmorScore {
         }
     }
 
-    private fun elytra(stack: ItemStack): Double {
+    private fun elytra(stack: ItemStack, needs: ArmorNeeds): Double {
         if (!LivingEntity.canGlideUsing(stack, EquipmentSlot.CHEST)) return UNUSABLE
         if (ItemInfo.durabilityRoundedDown(stack) <= ELYTRA_BREAKS) return UNUSABLE
-        val base = if (ArmorPreferences.elytra.value) FAVORITE else 1.0
+        val base = if (ArmorPreferences.elytra.value || needs.elytra) FAVORITE else 1.0
         return base + ItemInfo.enchantment(stack, Enchantments.UNBREAKING) +
             ItemInfo.enchantment(stack, Enchantments.MENDING)
     }

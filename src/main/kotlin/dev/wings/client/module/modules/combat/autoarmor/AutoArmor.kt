@@ -120,12 +120,14 @@ object AutoArmor : Module(
     // Only one slot at a time.
     private fun findPlan(self: LocalPlayer): Plan? {
         val bareHead = isHeadBare()
+        // Elytra Fly is on, so it wants another elytra rather than a chestplate.
+        val needsElytra = ElytraFly.enabled && ItemInfo.isElytra(self.getItemBySlot(EquipmentSlot.CHEST))
+        val needs = ArmorNeeds(bareHead, needsElytra)
         for ((slot, menuSlot) in SLOTS) {
             val worn = self.getItemBySlot(slot)
             if (ArmorScore.isBound(worn)) continue
-            // Elytra Fly needs its elytra and replaces it on its own. Two modules would keep undoing each other.
-            if (slot == EquipmentSlot.CHEST && ElytraFly.enabled && ItemInfo.isElytra(worn)) continue
-            val source = findBetter(self, slot, ArmorScore.of(self, worn, slot, bareHead), bareHead) ?: continue
+            if (slot == EquipmentSlot.CHEST && ArmorElytra.isTaken(self, worn)) continue
+            val source = findBetter(self, slot, ArmorScore.of(self, worn, slot, needs), needs) ?: continue
             return Plan(menuSlot, InventoryClicks.menuSlot(source))
         }
         val helmet = self.getItemBySlot(EquipmentSlot.HEAD)
@@ -134,11 +136,11 @@ object AutoArmor : Module(
     }
 
     // From the left of the hotbar. The first one wins if two are as good.
-    private fun findBetter(self: LocalPlayer, slot: EquipmentSlot, worn: Double, bareHead: Boolean): Int? {
+    private fun findBetter(self: LocalPlayer, slot: EquipmentSlot, worn: Double, needs: ArmorNeeds): Int? {
         var best = worn
         var found: Int? = null
         for (index in 0 until Inventory.INVENTORY_SIZE) {
-            val score = ArmorScore.of(self, self.inventory.getItem(index), slot, bareHead)
+            val score = ArmorScore.of(self, self.inventory.getItem(index), slot, needs)
             if (score <= best) continue
             best = score
             found = index

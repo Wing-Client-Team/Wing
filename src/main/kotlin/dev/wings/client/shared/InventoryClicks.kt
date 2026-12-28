@@ -3,6 +3,7 @@ package dev.wings.client.shared
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ContainerInput
@@ -22,6 +23,9 @@ object InventoryClicks {
 
     private val guards = mutableListOf<() -> Boolean>()
     private val clickTimer = Timer()
+
+    // Whether the server still has to be told that we are done. Any closing does that, whoever sends it.
+    @Volatile
     private var needsClose = false
 
     // For modules that send clicks from another thread. A guard returns false if we must not click right now.
@@ -65,6 +69,11 @@ object InventoryClicks {
         Minecraft.getInstance().gameMode?.handleContainerInput(self.inventoryMenu.containerId, slot, 0, input, self)
         clickTimer.restart()
         needsClose = true
+    }
+
+    // Called by the mixin for every packet, on any thread, before it is sent.
+    fun onSend(packet: Packet<*>) {
+        if (packet is ServerboundContainerClosePacket) needsClose = false
     }
 
     internal fun reset() {

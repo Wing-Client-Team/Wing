@@ -18,7 +18,7 @@ abstract class ArmorGroup(name: String, description: String, toggleable: Boolean
 
 object ArmorPreferences : ArmorGroup("Preferences", "Which armor is better.") {
     val bindingCurse = toggle("Binding Curse", false, "Also wear armor you can't take off again.")
-    val blast = toggle("Blast", true, "Prefer Blast Protection to Protection. Leggings always do.")
+    val blast = toggle("Blast", false, "Prefer Blast Protection to Protection. Leggings always do.")
     val thorns = toggle("Thorns", false, "Allow Thorns. If off, armor with it counts as worse.")
     val elytra = toggle("Elytra", false, "Prefer an elytra to a chestplate.")
     val turtleShell = toggle("Turtle Shell", false, "Prefer a turtle shell to other helmets.")
