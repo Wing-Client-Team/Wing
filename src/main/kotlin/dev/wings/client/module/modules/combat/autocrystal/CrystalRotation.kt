@@ -1,29 +1,18 @@
 package dev.wings.client.module.modules.combat
 
-import net.minecraft.client.player.LocalPlayer
-import net.minecraft.util.Mth
+import dev.wings.client.shared.Rotations
+import dev.wings.client.shared.Timer
 import net.minecraft.world.phys.Vec3
-import kotlin.math.atan2
 
-// Turns the player for the server only, by swapping the rotation while the movement packet is made.
+// Keeps looking at the last crystal for a while.
 object CrystalRotation {
     private const val HOLD_TIME = 500.0
 
-    private val timer = CrystalTimer()
+    private val timer = Timer()
     private var aim: Vec3? = null
-
-    // Whether the next movement packet will carry our rotation.
-    var isTurning = false
-        private set
-    private var cameraRotation: Pair<Float, Float>? = null
 
     fun reset() {
         aim = null
-        isTurning = false
-    }
-
-    fun startTick() {
-        isTurning = false
     }
 
     fun lookAt(point: Vec3) {
@@ -40,26 +29,6 @@ object CrystalRotation {
             aim = null
             CrystalState.spot = null
         }
-        isTurning = aim != null
-    }
-
-    // Called by the mixin.
-    fun beforeSend(player: LocalPlayer) {
-        if (!isTurning) return
-        val direction = aim?.subtract(player.eyePosition) ?: return
-        val yaw = Math.toDegrees(atan2(direction.z, direction.x)).toFloat() - 90f
-        val pitch = -Math.toDegrees(atan2(direction.y, direction.horizontalDistance())).toFloat()
-        cameraRotation = player.yRot to player.xRot
-        // Take the short way round instead of jumping by a full turn.
-        player.yRot += Mth.wrapDegrees(yaw - player.yRot)
-        player.xRot = pitch
-    }
-
-    // Called by the mixin.
-    fun afterSend(player: LocalPlayer) {
-        val (yaw, pitch) = cameraRotation ?: return
-        cameraRotation = null
-        player.yRot = yaw
-        player.xRot = pitch
+        aim?.let { Rotations.lookAt(it) }
     }
 }

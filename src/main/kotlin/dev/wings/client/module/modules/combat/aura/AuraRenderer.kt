@@ -1,0 +1,58 @@
+package dev.wings.client.module.modules.combat
+
+import dev.wings.client.shared.BoxRenderer
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+import net.minecraft.client.Minecraft
+import net.minecraft.world.entity.Entity
+
+// Draws a box around the target that fades in and out.
+object AuraRenderer {
+    private const val FADE_TIME = 250.0
+
+    // The box stays on the last target while it fades out.
+    private var shown: Entity? = null
+    private var visible = false
+    private var startOpacity = 0.0
+    private var startTime = 0L
+
+    fun initialize() {
+        LevelRenderEvents.COLLECT_SUBMITS.register {
+            if (Aura.enabled && AuraRender.enabled) render()
+        }
+    }
+
+    fun reset() {
+        shown = null
+        visible = false
+        startOpacity = 0.0
+        startTime = 0L
+    }
+
+    private fun render() {
+        val target = Aura.target
+        if ((target != null) != visible) {
+            startOpacity = opacity()
+            startTime = System.nanoTime()
+            visible = target != null
+        }
+        if (target != null) shown = target
+        val entity = shown ?: return
+        val opacity = opacity()
+        if (opacity <= 0.0) {
+            if (!visible) shown = null
+            return
+        }
+
+        val partialTick = Minecraft.getInstance().deltaTracker.getGameTimeDeltaPartialTick(false).toDouble()
+        val offset = entity.oldPosition().lerp(entity.position(), partialTick).subtract(entity.position())
+        val fill = BoxRenderer.color(AuraRender.fill.value, AuraRender.fillOpacity.value * opacity)
+        val outline = BoxRenderer.color(AuraRender.outline.value, AuraRender.outlineOpacity.value * opacity)
+        BoxRenderer.draw(entity.boundingBox.move(offset), fill, outline, AuraRender.lineWidth.value)
+    }
+
+    private fun opacity(): Double {
+        val progress = ((System.nanoTime() - startTime) / 1_000_000.0 / FADE_TIME).coerceIn(0.0, 1.0)
+        val goal = if (visible) 1.0 else 0.0
+        return startOpacity + (goal - startOpacity) * progress
+    }
+}

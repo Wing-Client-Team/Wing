@@ -1,0 +1,24 @@
+package dev.wings.client.module.setting
+
+import net.minecraft.core.registries.BuiltInRegistries
+import net.minecraft.resources.Identifier
+import net.minecraft.world.level.block.Block
+
+// A set of blocks, saved as a list of block ids.
+class BlockListSetting(
+    name: String,
+    description: String = ""
+) : Setting<Set<Block>>(name, emptySet(), description) {
+    fun toggle(block: Block) {
+        set(if (block in value) value - block else value + block)
+    }
+
+    fun ids(): String = value.joinToString(",") { BuiltInRegistries.BLOCK.getKey(it).toString() }
+
+    // Skips ids that don't exist.
+    fun setByIds(ids: String) {
+        set(ids.split(',').mapNotNull { Identifier.tryParse(it) }
+            .mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null) }
+            .toSet())
+    }
+}

@@ -4,9 +4,11 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import dev.wings.client.Wing
+import dev.wings.client.module.setting.BlockListSetting
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.module.setting.ColorSetting
 import dev.wings.client.module.setting.EnumSetting
+import dev.wings.client.module.setting.ItemSetting
 import dev.wings.client.module.setting.KeybindSetting
 import dev.wings.client.module.setting.NumberSetting
 import dev.wings.client.module.setting.Setting
@@ -47,6 +49,8 @@ internal object SettingJson {
             is ColorSetting -> setting.set(primitive.asInt)
             is NumberSetting -> setting.set(primitive.asDouble)
             is EnumSetting<*> -> setting.setByName(primitive.asString)
+            is BlockListSetting -> setting.setByIds(primitive.asString)
+            is ItemSetting -> setting.set(primitive.asString)
         }
     }
 
@@ -57,6 +61,7 @@ internal object SettingJson {
             is ColorSetting -> JsonPrimitive(setting.value)
             is NumberSetting -> JsonPrimitive(setting.value)
             is EnumSetting<*> -> JsonPrimitive(setting.value.name)
+            is BlockListSetting -> JsonPrimitive(setting.ids())
             else -> JsonPrimitive(setting.value.toString())
         }
     }
