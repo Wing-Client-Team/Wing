@@ -123,8 +123,11 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         val positions = findOpenPositions(level, self, slot, now = true)
         val cell = crystal.blockPosition()
         if (positions.any { it.distSqr(cell) < NEAR_CRYSTAL * NEAR_CRYSTAL }) {
-            if (CrystalBreak.instant.value == CrystalInstant.NONE || !crystals.prepare(self)) return
-            crystals.hitNow(self, crystal, slot, rotate.value)
+            if (CrystalBreak.instant.value == CrystalInstant.NONE) return
+            if (!crystals.isLethal(self, crystal)) {
+                if (!crystals.prepare(self)) return
+                crystals.hitNow(self, crystal, slot, rotate.value)
+            }
         }
         placeAll(level, self, positions, slot, now = true)
     }
@@ -158,7 +161,7 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         val canHit = attack.value && !(now && Attacks.hasAttacked)
         // We may hear about a crystal before the block it replaced. It wasn't in the way then, but it is now.
         val isNew = !waits && CrystalBreak.instant.value != CrystalInstant.NONE
-        val crystal = if (canHit) crystals.find(level, positions, isNew) else null
+        val crystal = if (canHit) crystals.find(level, self, positions, isNew) else null
         if (crystal != null) {
             if (!crystals.prepare(self)) return
             if (now) {

@@ -1,5 +1,6 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.ExplosionDamage
 import dev.wings.client.shared.MovementPrediction
 import dev.wings.client.shared.Players
 import dev.wings.client.shared.Timer
@@ -50,7 +51,7 @@ object TotemDanger {
     private fun isLethal(self: LocalPlayer, crystal: EndCrystal, boxes: List<AABB>): Boolean {
         val health = Players.health(self)
         return boxes.any {
-            val damage = CrystalDamage.at(crystal.position(), self, it)
+            val damage = ExplosionDamage.at(crystal.position(), self, it, ExplosionDamage.CRYSTAL_POWER)
             damage > 0f && damage >= health
         }
     }

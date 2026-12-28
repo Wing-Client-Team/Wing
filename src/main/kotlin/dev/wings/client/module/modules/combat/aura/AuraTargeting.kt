@@ -48,7 +48,7 @@ object AuraTargeting {
 
     fun find(self: LocalPlayer): Entity? {
         val level = self.level() as? ClientLevel ?: return null
-        val best = level.entitiesForRendering()
+        return level.entitiesForRendering()
             .filter { isWanted(self, it) && isInRange(self, it, EXTRA_RANGE) && isInView(self, it) }
             .minByOrNull { entity ->
                 when (Aura.sorting.value) {
@@ -57,8 +57,6 @@ object AuraTargeting {
                     AuraSorting.HEALTH -> health(entity)
                 }
             }
-        val isNamed = best != null && best !is Player && best.hasCustomName()
-        return if (isNamed && AuraTargets.ignoreNamed.value) null else best
     }
 
     fun health(entity: Entity): Float {
@@ -93,6 +91,7 @@ object AuraTargeting {
 
     private fun isWanted(self: LocalPlayer, entity: Entity): Boolean {
         if (entity === self || entity is ThrownExperienceBottle || !entity.isAlive) return false
+        if (AuraTargets.ignoreNamed.value && entity !is Player && entity.hasCustomName()) return false
         if (entity is Player) {
             return AuraTargets.players.value && !Friends.isFriend(entity) &&
                 !(AuraTargets.ignoreNakeds.value && Players.isNaked(entity))

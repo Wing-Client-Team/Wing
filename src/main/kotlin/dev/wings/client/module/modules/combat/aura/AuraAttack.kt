@@ -74,7 +74,7 @@ object AuraAttack {
             swordTarget = target
             return
         }
-        if (isStrongAgainstWeakness(self.mainHandItem)) return
+        if (isStrongAgainstWeakness(self.mainHandItem) || PlaceModules.isHandBusy()) return
         val sword = ItemSwap.findHotbar(self) { it.`is`(ItemTags.SWORDS) } ?: return
         swordTarget = target
         if (mode == CrystalWeakness.SILENT) ItemSwap.hold(self, this, sword) else ItemSwap.switchTo(self, sword)
@@ -101,9 +101,10 @@ object AuraAttack {
         if (shouldWaitForCrit(self, target)) return null
 
         val weapon = if (AuraWeapons.swaps) ItemSwap.findHotbar(self, ::isSwordOrAxe) else null
-        if (AuraWeapons.swaps && weapon != self.inventory.selectedSlot && isBusy(self)) return null
-
         val mace = findMace(self).takeIf { target !is LivingEntity || !Players.isNaked(target) }
+        val switches = (weapon != null && weapon != self.inventory.selectedSlot) ||
+            (mace != null && mace != self.inventory.selectedSlot)
+        if (switches && isBusy(self)) return null
         // The server ignores normal hits with a spear.
         val used = self.inventory.getItem(mace ?: weapon ?: self.inventory.selectedSlot)
         if (used.has(DataComponents.PIERCING_WEAPON)) return null
@@ -153,8 +154,9 @@ object AuraAttack {
             !self.hasEffect(MobEffects.LEVITATION)
     }
 
-    // Whether switching would stop us from eating. Silent may do that.
+    // Whether switching would stop us from eating, or another module needs the hand. Silent may interrupt eating.
     private fun isBusy(self: LocalPlayer): Boolean {
+        if (PlaceModules.isHandBusy()) return true
         val mayInterrupt = AuraWeapons.isSilent && !AuraWeapons.pauseEating.value
         return !mayInterrupt && self.isUsingItem && self.usedItemHand == InteractionHand.MAIN_HAND
     }
@@ -177,6 +179,8 @@ object AuraAttack {
 
     private fun hit(self: LocalPlayer, target: Entity, weapon: Int?, mace: Int?) {
         val previous = self.inventory.selectedSlot
+        val switches = (weapon != null && weapon != previous) || (mace != null && mace != previous)
+        if (switches && PlaceModules.isHandBusy()) return
         if (weapon != null && weapon != previous) {
             when (AuraWeapons.swap.value) {
                 AuraSwap.SWAP_BACK -> ItemSwap.hold(self, this, weapon)

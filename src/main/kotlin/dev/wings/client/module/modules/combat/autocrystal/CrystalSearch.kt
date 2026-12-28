@@ -147,7 +147,7 @@ object CrystalSearch {
 
     private fun killsFriend(world: World, crystal: Vec3, base: BlockPos): Boolean {
         return world.players.any { player ->
-            Friends.isFriend(player) && player.isAlive &&
+            (Friends.isFriend(player) || Players.isTeammate(world.self, player)) && player.isAlive &&
                 CrystalDamage.at(crystal, player, CrystalPrediction.box(player), base, world.mined) >= Players.health(player)
         }
     }

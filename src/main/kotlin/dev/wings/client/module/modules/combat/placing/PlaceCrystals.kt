@@ -1,8 +1,10 @@
 package dev.wings.client.module.modules.combat
 
 import dev.wings.client.shared.Attacks
+import dev.wings.client.shared.ExplosionDamage
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.PacketQueue
+import dev.wings.client.shared.Players
 import dev.wings.client.shared.Rotations
 import dev.wings.client.shared.Timer
 import net.minecraft.client.multiplayer.ClientLevel
@@ -31,12 +33,18 @@ class PlaceCrystals {
     private var holdsSword = false
 
     // New: also those that the settings say are too young.
-    fun find(level: ClientLevel, positions: List<BlockPos>, new: Boolean): EndCrystal? {
+    fun find(level: ClientLevel, self: LocalPlayer, positions: List<BlockPos>, new: Boolean): EndCrystal? {
         if (!hitTimer.passed(CrystalBreak.delay.value)) return null
         return positions.firstNotNullOfOrNull { pos ->
             level.getEntitiesOfClass(EndCrystal::class.java, AABB(pos))
-                .firstOrNull { new || it.tickCount >= CrystalBreak.ticksExisted.value }
+                .firstOrNull { (new || it.tickCount >= CrystalBreak.ticksExisted.value) && !isLethal(self, it) }
         }
+    }
+
+    // Breaking this crystal would pop our totem or kill us.
+    fun isLethal(self: LocalPlayer, crystal: EndCrystal): Boolean {
+        val damage = ExplosionDamage.at(crystal.position(), self, self.boundingBox, ExplosionDamage.CRYSTAL_POWER)
+        return damage >= Players.health(self)
     }
 
     // With Weakness, a hit only counts with a sword that the server has seen for a tick.
@@ -64,6 +72,7 @@ class PlaceCrystals {
 
     // The slot is that of the blocks. There is only one normal hit per tick for all modules.
     fun hit(self: LocalPlayer, crystal: EndCrystal, slot: Int?, rotate: Boolean) {
+        if (isLethal(self, crystal)) return
         hitTimer.restart()
         if (Attacks.hasAttacked) return
         if (rotate) {
@@ -76,6 +85,7 @@ class PlaceCrystals {
 
     // For the moment when a crystal appears, as well as between ticks.
     fun hitNow(self: LocalPlayer, crystal: EndCrystal, slot: Int?, rotate: Boolean) {
+        if (isLethal(self, crystal)) return
         hitTimer.restart()
         if (Attacks.hasHit(crystal.id)) return
         if (rotate) Rotations.sendNow(self, closestPoint(self, crystal))

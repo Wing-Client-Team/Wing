@@ -33,7 +33,8 @@ object CrystalRules {
         if (player == null) return false
         if (CrystalTargeting.forceSuicide.value) return player === self
         return player !== self && player.isAlive && player.id !in CrystalState.deadIds && !player.isSpectator && !player.isCreative &&
-            !Friends.isFriend(player) && self.distanceTo(player) <= CrystalTargeting.targetRange.value
+            !Friends.isFriend(player) && !Players.isTeammate(self, player) &&
+            self.distanceTo(player) <= CrystalTargeting.targetRange.value
     }
 
     fun isSelfInvincible(self: LocalPlayer): Boolean {
