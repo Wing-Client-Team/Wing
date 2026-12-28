@@ -1,6 +1,7 @@
 package dev.wings.client.module
 
 import dev.wings.client.module.modules.combat.Aura
+import dev.wings.client.module.modules.combat.AutoArmor
 import dev.wings.client.module.modules.combat.AutoCrystal
 import dev.wings.client.module.modules.combat.AutoTotem
 import dev.wings.client.module.modules.combat.Criticals
@@ -39,6 +40,7 @@ object ModuleRegistery {
         register(AutoTotem)
         register(Criticals)
         register(Surround)
+        register(AutoArmor)
     }
 
     fun register(module: Module) {
