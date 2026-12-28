@@ -46,7 +46,7 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         NumberSetting("Blocks Per Tick", 8.0, 1.0, 8.0, 1.0, "", "How many blocks to place at once.")
     )
     private val resend = setting(
-        BooleanSetting("Resend", false, "Try again after Delay, even if the server didn't answer yet.")
+        BooleanSetting("Resend", true, "Try again after Delay, even if the server didn't answer yet.")
     )
     private val airPlace = setting(BooleanSetting("Air Place", false, "Place without a block next to it."))
     protected val strictDirection = setting(
@@ -167,9 +167,7 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
                 crystals.hit(self, crystal, slot, rotate.value)
             }
         }
-        // The answer to one block is two updates. Trying again for each of them would double the packets every time.
-        val skipsWaiting = now || !resend.value
-        placeAll(level, self, if (skipsWaiting) positions.filterNot { PlacedBlocks.isWaiting(it) } else positions, slot, now)
+        placeAll(level, self, if (now || !resend.value) positions.filter { isUrgent(level, it) } else positions, slot, now)
     }
 
     private fun hasJumped(self: LocalPlayer): Boolean {
@@ -227,27 +225,28 @@ abstract class PlaceModule(name: String, description: String) : Module(name, des
         }
     }
 
+    // Really missing, and we didn't try yet. The answer to one block is two updates, so trying the others again for each
+    // of them would double the packets every time.
+    private fun isUrgent(level: ClientLevel, pos: BlockPos): Boolean =
+        level.getBlockState(pos).canBeReplaced() && !PlacedBlocks.isWaiting(pos)
+
     private fun chooseClicks(
         level: ClientLevel, self: LocalPlayer, positions: List<BlockPos>, items: Int, now: Boolean
     ): List<PlaceClick> {
         val most = minOf(blocksPerTick.value.toInt(), items)
         val rules = PlaceRules(strictDirection.value, raytrace.value, airPlace.value)
         val clicks = mutableListOf<PlaceClick>()
-        // What is really missing comes first.
-        val (missing, expected) = positions.partition { level.getBlockState(it).canBeReplaced() }
-        val left = limit.left
-        for (pos in missing) {
+        val (urgent, others) = positions.partition { isUrgent(level, it) }
+        for (pos in urgent + others) {
+            val left = if (pos in urgent) limit.left else limit.shareLeft
             if (clicks.size >= minOf(most, left)) break
-            clicks += BlockPlacing.clickFor(level, self, pos, rules) ?: continue
+            // The server refuses blocks as long as the old one is there, so nothing may count on those.
+            // Without a neighbor, we would click the old block and put another one on top.
+            val isGone = level.getBlockState(pos).canBeReplaced()
+            clicks += BlockPlacing.clickFor(level, self, pos, if (isGone) rules else rules.withoutAir()) ?: continue
+            if (!isGone) continue
             PlacedBlocks.add(pos, isUnsent = !now)
             placeTimer.restart()
-        }
-        // The server refuses these as long as the old block is there, so nothing may count on them.
-        // A click on the block itself would put another one on top.
-        val expectedLeft = limit.left(predict.share.value)
-        for (pos in expected) {
-            if (clicks.size >= minOf(most, expectedLeft)) break
-            clicks += BlockPlacing.clickFor(level, self, pos, rules.withoutAir()) ?: continue
         }
         if (!now) PlaceLimit.plan(clicks.size)
         return clicks

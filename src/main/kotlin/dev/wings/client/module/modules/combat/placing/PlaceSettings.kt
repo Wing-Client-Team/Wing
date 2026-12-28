@@ -36,16 +36,22 @@ class PlaceLimitGroup(owner: String) : Module(
 ) {
     private val blocks = setting(NumberSetting("Blocks", 9.0, 1.0, 100.0, 1.0, "", "How many blocks are allowed."))
     private val time = setting(NumberSetting("Time", 310.0, 50.0, 2000.0, 10.0, "ms", "In how much time."))
+    private val share = setting(
+        NumberSetting(
+            "Share", 70.0, 10.0, 100.0, 5.0, "%", "How much Resend and Predict may use, to leave room for new repairs."
+        )
+    )
 
     // How many we could still place right now.
     val left: Int
         get() = if (enabled) blocks.value.toInt() - PlaceLimit.count(time.value) else Int.MAX_VALUE
 
     // Same, but leaves room for more important blocks.
-    fun left(percent: Double): Int {
-        if (!enabled) return Int.MAX_VALUE
-        return (blocks.value * percent / 100.0).toInt().coerceAtLeast(1) - PlaceLimit.count(time.value)
-    }
+    val shareLeft: Int
+        get() {
+            if (!enabled) return Int.MAX_VALUE
+            return (blocks.value * share.value / 100.0).toInt().coerceAtLeast(1) - PlaceLimit.count(time.value)
+        }
 
     init {
         setEnabled(true)
@@ -59,16 +65,13 @@ class PlacePredictGroup(owner: String) : Module(
     configKey = "$owner/Predict"
 ) {
     private val start = setting(
-        NumberSetting("Start", 90.0, 10.0, 100.0, 5.0, "%", "How far a player has to be with mining your block.")
+        NumberSetting("Start", 70.0, 10.0, 100.0, 5.0, "%", "How far a player has to be with mining your block.")
     )
     private val breaks = setting(
         NumberSetting("Breaks", 2.0, 1.0, 10.0, 1.0, "", "Also start once a block was broken this often in a row.")
     )
     private val time = setting(
         NumberSetting("Time", 1.0, 0.1, 5.0, 0.1, "s", "How long to keep trying if the block doesn't break.")
-    )
-    val share = setting(
-        NumberSetting("Share", 70.0, 10.0, 100.0, 5.0, "%", "How much of Limit this may use, to leave room for repairs.")
     )
 
     // Our blocks need half of the ping to arrive, and what we know is that old too.
