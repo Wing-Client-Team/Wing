@@ -65,7 +65,7 @@ class PlacePredictGroup(owner: String) : Module(
     configKey = "$owner/Predict"
 ) {
     private val start = setting(
-        NumberSetting("Start", 70.0, 10.0, 100.0, 5.0, "%", "How far a player has to be with mining your block.")
+        NumberSetting("Start", 60.0, 10.0, 100.0, 5.0, "%", "How far a player has to be with mining your block.")
     )
     private val breaks = setting(
         NumberSetting("Breaks", 2.0, 1.0, 10.0, 1.0, "", "Also start once a block was broken this often in a row.")
