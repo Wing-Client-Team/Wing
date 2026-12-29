@@ -1,5 +1,9 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.MovementPrediction
+import dev.wings.client.shared.PlacedBlocks
+import dev.wings.client.shared.ServerState
 import dev.wings.mixin.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -13,6 +17,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -29,11 +34,11 @@ object CrystalPlacer {
 
     // Also called right after an instant hit, which doesn't wait for the delay.
     fun place(level: ClientLevel, self: LocalPlayer) {
-        if (!CrystalPlace.enabled || CrystalSwap.isPenalized) return
+        if (!CrystalPlace.enabled || CrystalSwap.isPenalized || CrystalMining.isWaitingForBlock()) return
 
         val spot = CrystalState.spot
         if (spot == null || !CrystalRules.isTarget(self, spot.target)) return CrystalSwap.goBack(self)
-        if (isWeak(spot) && !CrystalState.placeTimer.passed(CrystalConnection.scaled(WEAK_DELAY))) return
+        if (isWeak(spot) && !CrystalState.placeTimer.passed(ServerState.scaled(WEAK_DELAY))) return
         // The search ran a moment ago, and the target may have moved since.
         if (damage(spot.target, spot.base) < CrystalRules.minDamage(self, spot.target, CrystalUse.PLACE)) {
             return CrystalSwap.goBack(self)
@@ -45,12 +50,15 @@ object CrystalPlacer {
             }
             return
         }
-        if (CrystalPlace.limit.value && !CrystalBlocks.isEmpty(level, self, spot.base, CrystalBlocks.entitiesNear(level, self))) return
+        if (CrystalPlace.limit.value && !CrystalBlocks.isEmpty(level, self, spot.base, BlockPlacing.entitiesNear(level, self))) return
         if (level.getBlockState(spot.base.above()).`is`(BlockTags.FIRE)) return putOutFire(self, spot.base.above())
 
         // Without Sequential, only place where a crystal was just hit.
         val hitBase = CrystalState.hitBase
         if (CrystalPlace.sequential.value == CrystalSequential.NONE && hitBase != null && hitBase != spot.base) return
+
+        // The crystal would be there first, and is wider than a block.
+        if (PlacedBlocks.isComing(AABB(spot.base.above()).inflate(0.5, 0.0, 0.5).expandTowards(0.0, 1.0, 0.0))) return
 
         if (self.offhandItem.`is`(Items.END_CRYSTAL)) {
             place(level, self, spot.base, InteractionHand.OFF_HAND)
@@ -71,7 +79,7 @@ object CrystalPlacer {
         val predicted = CrystalDamage.at(crystal, target, CrystalPrediction.box(target), base, mined)
         // If the guess is only a little too low, see whether it works on the player's current position.
         if (!CrystalExtrapolation.enabled || CrystalExtrapolation.ticks.value < 1.0 || predicted <= 2f) return predicted
-        return maxOf(predicted, CrystalDamage.at(crystal, target, CrystalPrediction.serverBox(target), base, mined))
+        return maxOf(predicted, CrystalDamage.at(crystal, target, MovementPrediction.serverBox(target), base, mined))
     }
 
     private fun putOutFire(self: LocalPlayer, pos: BlockPos) {
@@ -85,7 +93,7 @@ object CrystalPlacer {
 
     private fun place(level: ClientLevel, self: LocalPlayer, base: BlockPos, hand: InteractionHand) {
         val gameMode = Minecraft.getInstance().gameMode as? MultiPlayerGameModeAccessor ?: return
-        val faces = CrystalBlocks.facesTowards(level, self, base)
+        val faces = BlockPlacing.facesTowards(level, self, base)
         val seen = findVisiblePoint(level, self, base, faces)
         val face = seen?.direction ?: faces.firstOrNull() ?: Direction.DOWN
         val center = Vec3.atCenterOf(base).add(face.unitVec3.scale(0.5))

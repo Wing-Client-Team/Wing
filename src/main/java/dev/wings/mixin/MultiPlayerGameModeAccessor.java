@@ -13,6 +13,12 @@ public interface MultiPlayerGameModeAccessor {
     @Accessor("destroyProgress")
     float wing$destroyProgress();
 
+    @Accessor("destroyProgress")
+    void wing$setDestroyProgress(float progress);
+
+    @Accessor("isDestroying")
+    void wing$setDestroying(boolean destroying);
+
     @Accessor("destroyBlockPos")
     BlockPos wing$destroyBlockPos();
 

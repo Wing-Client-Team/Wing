@@ -2,8 +2,9 @@ package dev.wings.client.module.modules.combat
 
 import com.mojang.blaze3d.vertex.PoseStack
 import dev.wings.client.module.modules.render.BlockSelectionRenderer
+import dev.wings.client.shared.BoxRenderer
+import dev.wings.client.shared.ServerState
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
-import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.rendertype.RenderTypes
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.Shapes
-import kotlin.math.roundToInt
 
 // Draws the blocks crystals were placed on, and the predicted path.
 object CrystalRenderer {
@@ -45,7 +45,7 @@ object CrystalRenderer {
 
     // Called by the mixin. By now the server has removed the crystals we hit.
     fun isHidden(crystal: EndCrystal, self: LocalPlayer): Boolean {
-        return isFading(crystal) && crystal.tickCount * 50 >= maxOf(CrystalConnection.ping(self), 50)
+        return isFading(crystal) && crystal.tickCount * 50 >= maxOf(ServerState.ping(self), 50)
     }
 
     private fun render(poses: PoseStack, collector: SubmitNodeCollector, camera: Vec3) {
@@ -67,19 +67,19 @@ object CrystalRenderer {
     }
 
     private fun renderBox(poses: PoseStack, collector: SubmitNodeCollector, opacity: Double) {
-        val fill = color(CrystalRender.fill.value, CrystalRender.fillOpacity.value * opacity)
+        val fill = BoxRenderer.color(CrystalRender.fill.value, CrystalRender.fillOpacity.value * opacity)
         collector.submitCustomGeometry(poses, RenderTypes.debugFilledBox()) { pose, consumer ->
             BlockSelectionRenderer.addFilledBox(pose, consumer, AABB(BlockPos.ZERO), fill)
         }
-        val outline = color(CrystalRender.outline.value, CrystalRender.outlineOpacity.value * opacity)
-        collector.submitShapeOutline(poses, Shapes.block(), RenderTypes.linesTranslucent(), outline, lineWidth(), true)
+        val outline = BoxRenderer.color(CrystalRender.outline.value, CrystalRender.outlineOpacity.value * opacity)
+        collector.submitShapeOutline(poses, Shapes.block(), RenderTypes.linesTranslucent(), outline, BoxRenderer.lineWidth(CrystalRender.lineWidth.value), true)
     }
 
     private fun renderPath(poses: PoseStack, collector: SubmitNodeCollector, camera: Vec3) {
         val target = CrystalState.target ?: return
         val points = CrystalPrediction.path(target).take(CrystalPrediction.ticks(target)).map { it.bottomCenter.subtract(camera) }
-        val color = color(CrystalRender.outline.value, CrystalRender.outlineOpacity.value)
-        val width = lineWidth()
+        val color = BoxRenderer.color(CrystalRender.outline.value, CrystalRender.outlineOpacity.value)
+        val width = BoxRenderer.lineWidth(CrystalRender.lineWidth.value)
         collector.submitCustomGeometry(poses, RenderTypes.linesTranslucent()) { pose, consumer ->
             for ((from, to) in points.zipWithNext()) {
                 val direction = to.subtract(from).normalize()
@@ -91,14 +91,5 @@ object CrystalRenderer {
                 }
             }
         }
-    }
-
-    private fun lineWidth(): Float {
-        return Minecraft.getInstance().window.appropriateLineWidth * CrystalRender.lineWidth.value.toFloat()
-    }
-
-    private fun color(rgb: Int, opacityPercent: Double): Int {
-        val alpha = (opacityPercent / 100.0 * 255.0).roundToInt().coerceIn(0, 255)
-        return (alpha shl 24) or rgb
     }
 }

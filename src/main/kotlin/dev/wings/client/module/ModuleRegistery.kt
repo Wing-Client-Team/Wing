@@ -1,10 +1,16 @@
 package dev.wings.client.module
 
+import dev.wings.client.module.modules.combat.Aura
+import dev.wings.client.module.modules.combat.AutoArmor
 import dev.wings.client.module.modules.combat.AutoCrystal
+import dev.wings.client.module.modules.combat.AutoTotem
+import dev.wings.client.module.modules.combat.Criticals
+import dev.wings.client.module.modules.combat.Surround
 import dev.wings.client.module.modules.movement.AutoSneak
 import dev.wings.client.module.modules.movement.ElytraFly
 import dev.wings.client.module.modules.movement.Sprint
 import dev.wings.client.module.modules.movement.Twerk
+import dev.wings.client.module.modules.player.SpeedMine
 import dev.wings.client.module.modules.render.BlockSelection
 import dev.wings.client.module.modules.render.Freecam
 import dev.wings.client.module.modules.render.Fullbright
@@ -29,6 +35,12 @@ object ModuleRegistery {
         register(BlockSelection)
         register(Freecam)
         register(AutoCrystal)
+        register(SpeedMine)
+        register(Aura)
+        register(AutoTotem)
+        register(Criticals)
+        register(Surround)
+        register(AutoArmor)
     }
 
     fun register(module: Module) {

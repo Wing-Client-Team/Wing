@@ -1,5 +1,8 @@
 package dev.wings.client.module.modules.combat
 
+import dev.wings.client.shared.BlockPlacing
+import dev.wings.client.shared.Friends
+import dev.wings.client.shared.Players
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
@@ -53,7 +56,7 @@ object CrystalSearch {
         if (!CrystalRules.isTarget(self, CrystalState.target)) CrystalState.target = null
 
         val players = level.players().toList()
-        val entities = CrystalBlocks.entitiesNear(level, self)
+        val entities = BlockPlacing.entitiesNear(level, self)
         // The world can change while we look at it. If that breaks a search, the next one starts right away.
         search = CompletableFuture.supplyAsync({ find(level, self, players, entities) }, executor).exceptionally { null }
     }
@@ -125,13 +128,13 @@ object CrystalSearch {
         for (player in world.players) {
             if (!CrystalRules.isTarget(self, player)) continue
             if (!CrystalBlocks.isBase(world.level, base) && base.y > player.y + 1.5) continue
-            if (CrystalTargeting.ignoreNakeds.value && CrystalRules.isNaked(player)) continue
+            if (CrystalTargeting.ignoreNakeds.value && Players.isNaked(player)) continue
 
             val box = CrystalPrediction.box(player)
             val needed = maxOf(CrystalRules.minDamage(self, player, CrystalUse.PLACE), LEAST_DAMAGE)
             // Looking for cover is slow, so first check whether the spot is any good without it.
             val possible = CrystalDamage.possible(crystal, player, box)
-            if (possible <= (best?.second ?: 0f) || (possible < needed && possible < CrystalDamage.health(player))) continue
+            if (possible <= (best?.second ?: 0f) || (possible < needed && possible < Players.health(player))) continue
 
             val damage = CrystalDamage.at(crystal, player, box, base, world.mined)
             val lethal = CrystalRules.outcome(player, damage).isLethal
@@ -144,8 +147,8 @@ object CrystalSearch {
 
     private fun killsFriend(world: World, crystal: Vec3, base: BlockPos): Boolean {
         return world.players.any { player ->
-            CrystalRules.isFriend(world.self, player) && player.isAlive &&
-                CrystalDamage.at(crystal, player, CrystalPrediction.box(player), base, world.mined) >= CrystalDamage.health(player)
+            (Friends.isFriend(player) || Players.isTeammate(world.self, player)) && player.isAlive &&
+                CrystalDamage.at(crystal, player, CrystalPrediction.box(player), base, world.mined) >= Players.health(player)
         }
     }
 }
