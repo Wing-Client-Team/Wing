@@ -6,6 +6,8 @@ import dev.wings.client.module.ModuleRegistry
 import dev.wings.client.module.setting.Setting
 
 object ModuleConfig : JsonConfigFile("modules.json") {
+    override val schemaVersion: Int = 1
+
     private val settingGroups = listOf(
         SettingGroup("Click GUI", ClickGuiSettings.all)
     )

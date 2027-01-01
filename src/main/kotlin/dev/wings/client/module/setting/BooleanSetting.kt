@@ -1,5 +1,8 @@
 package dev.wings.client.module.setting
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
+
 // self-explanatory
 
 class BooleanSetting(
@@ -9,5 +12,11 @@ class BooleanSetting(
 ) : Setting<Boolean>(name, defaultValue, description) {
     fun toggle() {
         set(!value)
+    }
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(value)
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { set(it.asBoolean) }
     }
 }

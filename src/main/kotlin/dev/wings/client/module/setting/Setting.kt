@@ -3,6 +3,8 @@ package dev.wings.client.module.setting
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
 
 abstract class Setting<T>(
     val name: String,
@@ -31,5 +33,15 @@ abstract class Setting<T>(
 
     fun reset() {
         set(defaultValue)
+    }
+
+    abstract fun encodeJson(): JsonElement
+
+    abstract fun decodeJson(element: JsonElement)
+
+    protected fun decodePrimitive(element: JsonElement, decode: (JsonPrimitive) -> Unit) {
+        if (element.isJsonPrimitive) {
+            decode(element.asJsonPrimitive)
+        }
     }
 }

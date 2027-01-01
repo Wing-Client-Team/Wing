@@ -1,5 +1,7 @@
 package dev.wings.client.module.setting
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
 import java.util.Locale
 import kotlin.math.ln
 import kotlin.math.pow
@@ -75,4 +77,11 @@ class NumberSetting(
         val scale = Math.pow(10.0, decimals.toDouble())
         return (number * scale).roundToLong() / scale
     }
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(value)
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { set(it.asDouble) }
+    }
 }
+             tt

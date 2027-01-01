@@ -82,6 +82,12 @@ abstract class JsonConfigFile(private val fileName: String) {
 
     protected abstract fun write(root: JsonObject)
 
+    // Null leaves the config unversioned.
+    protected open val schemaVersion: Int? = null
+
+    // Called before read() when the file has an older schemaVersion.
+    protected open fun migrate(root: JsonObject, fromVersion: Int) {}
+
     private fun flush() {
         if (!dirty) {
             return
@@ -117,6 +123,7 @@ abstract class JsonConfigFile(private val fileName: String) {
         }
 
         try {
+            migrateSchema(root)
             read(root)
         } catch (error: Exception) {
             Wing.logger.warn("Failed to apply Wing config from {}", target, error)
@@ -126,6 +133,22 @@ abstract class JsonConfigFile(private val fileName: String) {
 
         Wing.logger.info("Loaded Wing config from {}", target)
         return LoadResult.LOADED
+    }
+
+    private fun migrateSchema(root: JsonObject) {
+        val targetVersion = schemaVersion ?: return
+        val version = root.get(SCHEMA_VERSION_KEY)?.let { element ->
+            require(element.isJsonPrimitive) { "schemaVersion must be a number" }
+            element.asInt
+        } ?: 0
+
+        if (version > targetVersion) {
+            error("Config schema version $version is newer than supported version $targetVersion")
+        }
+        if (version < targetVersion) {
+            migrate(root, version)
+            root.addProperty(SCHEMA_VERSION_KEY, targetVersion)
+        }
     }
 
     private fun backupCorruptFile(target: Path) {
@@ -148,6 +171,7 @@ abstract class JsonConfigFile(private val fileName: String) {
         try {
             Files.createDirectories(target.parent)
             val root = JsonObject()
+            schemaVersion?.let { version -> root.addProperty(SCHEMA_VERSION_KEY, version) }
             write(root)
             val temp = target.resolveSibling("${target.fileName}.tmp")
             Files.writeString(temp, gson.toJson(root), StandardCharsets.UTF_8)
@@ -169,5 +193,9 @@ abstract class JsonConfigFile(private val fileName: String) {
             return false
         }
         return true
+    }
+
+    private companion object {
+        const val SCHEMA_VERSION_KEY = "schemaVersion"
     }
 }

@@ -1,5 +1,7 @@
 package dev.wings.client.module.setting
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
 import com.mojang.blaze3d.platform.InputConstants
 
  // A single keyboard binding. Values are Minecraft input key codes, matching
@@ -23,5 +25,11 @@ class KeybindSetting(
 
     fun clear() {
         set(InputConstants.UNKNOWN.value)
+    }
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(value)
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { set(it.asInt) }
     }
 }

@@ -5,6 +5,8 @@ import dev.wings.client.gui.editor.settings.UiEditorSettings
 
 // Stores UI Editor appearance settings in wing/ui-config.json.
 object UiConfig : JsonConfigFile("ui-config.json") {
+    override val schemaVersion: Int = 1
+
     fun initialize() {
         initializeConfig {
             watch(UiEditorSettings.all)

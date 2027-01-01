@@ -1,5 +1,7 @@
 package dev.wings.client.module.setting
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.level.block.Block
@@ -20,5 +22,11 @@ class BlockListSetting(
         set(ids.split(',').mapNotNull { Identifier.tryParse(it) }
             .mapNotNull { BuiltInRegistries.BLOCK.getOptional(it).orElse(null) }
             .toSet())
+    }
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(ids())
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { setByIds(it.asString) }
     }
 }

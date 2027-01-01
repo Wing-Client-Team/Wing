@@ -1,5 +1,7 @@
 package dev.wings.client.module.setting
 
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
 import java.util.Locale
 
 // An opaque RGB color setting stored as 0xRRGGBB.
@@ -62,6 +64,12 @@ class ColorSetting(
     }
 
     fun hex(): String = String.format(Locale.ROOT, "#%06X", value)
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(value)
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { set(it.asInt) }
+    }
 
     companion object {
         private fun normalize(color: Int): Int = color and 0xFFFFFF

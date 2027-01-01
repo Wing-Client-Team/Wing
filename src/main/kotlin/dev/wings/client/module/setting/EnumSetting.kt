@@ -1,4 +1,7 @@
 package dev.wings.client.module.setting
+
+import com.google.gson.JsonElement
+import com.google.gson.JsonPrimitive
     
 // For enums that should be shown as something else than their name.
 interface Labeled {
@@ -46,5 +49,11 @@ class EnumSetting<T : Enum<T>>(
             .lowercase()
             .split('_')
             .joinToString(" ") { part -> part.replaceFirstChar { it.uppercase() } }
+    }
+
+    override fun encodeJson(): JsonElement = JsonPrimitive(value.name)
+
+    override fun decodeJson(element: JsonElement) {
+        decodePrimitive(element) { setByName(it.asString) }
     }
 }
