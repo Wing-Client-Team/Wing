@@ -16,7 +16,7 @@ object ModuleKeybinds {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             val canToggle = client.gui.screen() == null && client.player != null
 
-            ModuleRegistery.all().forEach { module ->
+            ModuleRegistry.all().forEach { module ->
                 if (!module.toggleable) {
                     return@forEach
                 }

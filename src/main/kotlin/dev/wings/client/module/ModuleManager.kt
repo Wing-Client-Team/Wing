@@ -12,11 +12,11 @@ object ModuleManager {
         }
 
         initialized = true
-        ModuleRegistery.initialize()
+        ModuleRegistry.initialize()
         ModuleConfig.initialize()
 
         ClientTickEvents.END_CLIENT_TICK.register {
-            ModuleRegistery.all().forEach { module ->
+            ModuleRegistry.all().forEach { module ->
                 if (module.enabled) {
                     module.onTick()
                 }

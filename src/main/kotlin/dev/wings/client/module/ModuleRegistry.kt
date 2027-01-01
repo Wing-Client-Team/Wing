@@ -16,7 +16,7 @@ import dev.wings.client.module.modules.render.Freecam
 import dev.wings.client.module.modules.render.Fullbright
 import dev.wings.client.module.modules.render.Zoom
 
-object ModuleRegistery {
+object ModuleRegistry {
     private val modulesByTag = LinkedHashMap<ModuleTags, MutableList<Module>>()
     private var initialized = false
 

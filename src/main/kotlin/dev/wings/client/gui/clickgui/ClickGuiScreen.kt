@@ -21,7 +21,7 @@ import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.tabs.ModulesTab
 import dev.wings.client.gui.compose.WingScreen
 import dev.wings.client.module.Module
-import dev.wings.client.module.ModuleRegistery
+import dev.wings.client.module.ModuleRegistry
 import dev.wings.client.module.ModuleTags
 import kotlin.math.abs
 
@@ -39,16 +39,16 @@ class ClickGuiScreen : WingScreen(ModulesTab) {
     private var collisionEnabled = ClickGuiSettings.panelCollision.value
 
     override fun onTabInit() {
-        ModuleRegistery.initialize()
+        ModuleRegistry.initialize()
 
         draggedPanel = null
         collisionEnabled = ClickGuiSettings.panelCollision.value
 
         panels.clear()
-        ModuleRegistery.populatedTags().forEach { tag ->
+        ModuleRegistry.populatedTags().forEach { tag ->
             panels += CategoryPanel(
                 tag,
-                ModuleRegistery.modules(tag),
+                ModuleRegistry.modules(tag),
                 expandedModules,
                 tag in collapsedCategories
             )

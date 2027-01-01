@@ -2,7 +2,7 @@ package dev.wings.client.config
 
 import com.google.gson.JsonObject
 import dev.wings.client.gui.ClickGuiSettings
-import dev.wings.client.module.ModuleRegistery
+import dev.wings.client.module.ModuleRegistry
 import dev.wings.client.module.setting.Setting
 
 object ModuleConfig : JsonConfigFile("modules.json") {
@@ -12,7 +12,7 @@ object ModuleConfig : JsonConfigFile("modules.json") {
 
     fun initialize() {
         initializeConfig {
-            ModuleRegistery.all().forEach { module ->
+            ModuleRegistry.all().forEach { module ->
                 module.onChange { markDirty() }
                 watch(module.settings)
             }
@@ -23,7 +23,7 @@ object ModuleConfig : JsonConfigFile("modules.json") {
     }
 
     override fun read(root: JsonObject) {
-        ModuleRegistery.all().forEach { module ->
+        ModuleRegistry.all().forEach { module ->
             val moduleJson = root.getAsJsonObject(module.configKey) ?: return@forEach
             if (module.toggleable && module.persistEnabled) {
                 val enabled = moduleJson.get("enabled")
@@ -44,7 +44,7 @@ object ModuleConfig : JsonConfigFile("modules.json") {
     }
 
     override fun write(root: JsonObject) {
-        ModuleRegistery.all().forEach { module ->
+        ModuleRegistry.all().forEach { module ->
             val moduleJson = JsonObject()
             moduleJson.addProperty("enabled", if (module.persistEnabled) module.enabled else false)
 
