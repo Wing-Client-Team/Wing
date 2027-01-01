@@ -11,7 +11,6 @@ import net.fabricmc.loader.api.FabricLoader
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 // Handles a single wing/<fileName> JSON config with dirty-tracked atomic saves.
 abstract class JsonConfigFile(private val fileName: String) {
@@ -58,8 +57,7 @@ abstract class JsonConfigFile(private val fileName: String) {
             return false
         }
 
-        dirty = false
-        return save()
+        return persist()
     }
 
     fun reload(): Boolean {
@@ -93,8 +91,16 @@ abstract class JsonConfigFile(private val fileName: String) {
             return
         }
 
+        persist()
+    }
+
+    // Only clears dirty after a successful save, so a failed save is retried.
+    private fun persist(): Boolean {
+        if (!save()) {
+            return false
+        }
         dirty = false
-        save()
+        return true
     }
 
     private enum class LoadResult {
@@ -169,25 +175,10 @@ abstract class JsonConfigFile(private val fileName: String) {
     private fun save(): Boolean {
         val target = file ?: return false
         try {
-            Files.createDirectories(target.parent)
             val root = JsonObject()
             schemaVersion?.let { version -> root.addProperty(SCHEMA_VERSION_KEY, version) }
             write(root)
-            val temp = target.resolveSibling("${target.fileName}.tmp")
-            Files.writeString(temp, gson.toJson(root), StandardCharsets.UTF_8)
-
-            val atomic = runCatching {
-                Files.move(
-                    temp,
-                    target,
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-            }.isSuccess
-
-            if (!atomic) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING)
-            }
+            writeFileAtomically(target, gson.toJson(root))
         } catch (error: Exception) {
             Wing.logger.warn("Failed to save Wing config to {}", target, error)
             return false

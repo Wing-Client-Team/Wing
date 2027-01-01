@@ -13,8 +13,9 @@ class EnumSetting<T : Enum<T>>(
     name: String,
     defaultValue: T,
     val values: List<T>,
-    description: String = ""
-) : Setting<T>(name, defaultValue, description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<T>(name, defaultValue, description, configKey) {
     init {
         require(values.isNotEmpty()) { "values cannot be empty" }
         require(defaultValue in values) { "defaultValue must be one of values" }

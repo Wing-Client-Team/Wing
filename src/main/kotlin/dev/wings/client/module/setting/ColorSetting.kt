@@ -8,8 +8,9 @@ import java.util.Locale
 class ColorSetting(
     name: String,
     defaultValue: Int,
-    description: String = ""
-) : Setting<Int>(name, normalize(defaultValue), description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<Int>(name, normalize(defaultValue), description, configKey) {
     init {
         set(defaultValue)
     }

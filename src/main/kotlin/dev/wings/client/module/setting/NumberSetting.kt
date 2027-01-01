@@ -16,8 +16,9 @@ class NumberSetting(
     val step: Double = 0.1,
     val suffix: String = "",
     description: String = "",
-    val logarithmic: Boolean = false
-) : Setting<Double>(name, defaultValue, description) {
+    val logarithmic: Boolean = false,
+    configKey: String = name
+) : Setting<Double>(name, defaultValue, description, configKey) {
     init {
         require(maximum >= minimum) { "maximum must be at least minimum" }
         require(step > 0.0) { "step must be positive" }

@@ -10,8 +10,9 @@ import net.minecraft.world.item.Items
 // One item, stored as its id. Empty means none.
 class ItemSetting(
     name: String,
-    description: String = ""
-) : Setting<String>(name, "", description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<String>(name, "", description, configKey) {
     val item: Item?
         get() = Identifier.tryParse(value)
             ?.let { BuiltInRegistries.ITEM.getValue(it) }

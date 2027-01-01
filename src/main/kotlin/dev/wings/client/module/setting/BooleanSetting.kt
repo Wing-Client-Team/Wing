@@ -8,8 +8,9 @@ import com.google.gson.JsonPrimitive
 class BooleanSetting(
     name: String,
     defaultValue: Boolean,
-    description: String = ""
-) : Setting<Boolean>(name, defaultValue, description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<Boolean>(name, defaultValue, description, configKey) {
     fun toggle() {
         set(!value)
     }

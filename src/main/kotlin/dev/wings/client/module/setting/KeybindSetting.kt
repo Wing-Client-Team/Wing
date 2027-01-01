@@ -10,8 +10,9 @@ import com.mojang.blaze3d.platform.InputConstants
 class KeybindSetting(
     name: String,
     defaultValue: Int = InputConstants.UNKNOWN.value,
-    description: String = ""
-) : Setting<Int>(name, defaultValue, description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<Int>(name, defaultValue, description, configKey) {
     val isBound: Boolean
         get() = value != InputConstants.UNKNOWN.value
 

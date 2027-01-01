@@ -14,7 +14,7 @@ internal object SettingJson {
                 Wing.logger.warn(
                     "Ignoring invalid Wing setting {}.{}",
                     context,
-                    setting.name,
+                    setting.configKey,
                     error
                 )
             }
@@ -23,12 +23,14 @@ internal object SettingJson {
 
     fun writeAll(settings: List<Setting<*>>, target: JsonObject) {
         settings.forEach { setting ->
-            target.add(setting.name, setting.encodeJson())
+            target.add(setting.configKey, setting.encodeJson())
         }
     }
 
     private fun apply(setting: Setting<*>, settingsJson: JsonObject) {
-        val element = settingsJson.get(setting.name) ?: return
+        val element = settingsJson.get(setting.configKey)
+            ?: (if (setting.configKey == setting.name) null else settingsJson.get(setting.name))
+            ?: return
         setting.decodeJson(element)
     }
 }

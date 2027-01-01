@@ -9,8 +9,9 @@ import net.minecraft.world.level.block.Block
 // A set of blocks, saved as a list of block ids.
 class BlockListSetting(
     name: String,
-    description: String = ""
-) : Setting<Set<Block>>(name, emptySet(), description) {
+    description: String = "",
+    configKey: String = name
+) : Setting<Set<Block>>(name, emptySet(), description, configKey) {
     fun toggle(block: Block) {
         set(if (block in value) value - block else value + block)
     }

@@ -9,7 +9,9 @@ import com.google.gson.JsonPrimitive
 abstract class Setting<T>(
     val name: String,
     defaultValue: T,
-    val description: String = ""
+    val description: String = "",
+    // Key in the config file, kept separate from the displayed name.
+    val configKey: String = name
 ) {
     val defaultValue: T = defaultValue
 

@@ -3,7 +3,9 @@ package dev.wings.client.gui.clickgui.gchat.account
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.wings.client.Wing
+import dev.wings.client.config.writeFileAtomically
 import net.fabricmc.loader.api.FabricLoader
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -14,7 +16,7 @@ object GChatSessionStore {
 
     // The token is only returned for the same name and server it was issued by.
     fun token(username: String, server: String): String? = runCatching {
-        val root = JsonParser.parseString(Files.readString(file)).asJsonObject
+        val root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).asJsonObject
         if (root.get("username").asString.equals(username, ignoreCase = true) &&
             root.get("server").asString == server
         ) {
@@ -30,8 +32,7 @@ object GChatSessionStore {
             addProperty("server", server)
             addProperty("token", token)
         }
-        Files.createDirectories(file.parent)
-        Files.writeString(file, root.toString())
+        writeFileAtomically(file, root.toString())
         true
     }.getOrElse {
         Wing.logger.warn("Failed to save the global chat session", it)

@@ -26,16 +26,22 @@ object ModuleConfig : JsonConfigFile("modules.json") {
 
     override fun read(root: JsonObject) {
         ModuleRegistry.all().forEach { module ->
-            val moduleJson = root.getAsJsonObject(module.configKey) ?: return@forEach
+            val moduleJson = root.getAsJsonObject(module.configKey)
+                ?: (if (module.configKey == module.name) null else root.getAsJsonObject(module.name))
+                ?: return@forEach
+
+            val settingsJson = moduleJson.getAsJsonObject("settings")
+            if (settingsJson != null) {
+                SettingJson.applyAll(module.settings, settingsJson, module.configKey)
+            }
+
+            // Apply settings first so onEnable() sees the loaded values.
             if (module.toggleable && module.persistEnabled) {
                 val enabled = moduleJson.get("enabled")
                 if (enabled != null && enabled.isJsonPrimitive) {
                     module.setEnabled(enabled.asBoolean)
                 }
             }
-
-            val settingsJson = moduleJson.getAsJsonObject("settings") ?: return@forEach
-            SettingJson.applyAll(module.settings, settingsJson, module.name)
         }
 
         settingGroups.forEach { group ->
