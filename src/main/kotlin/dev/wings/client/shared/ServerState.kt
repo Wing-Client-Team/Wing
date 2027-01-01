@@ -1,6 +1,6 @@
 package dev.wings.client.shared
 
-import dev.wings.mixin.PlayerTabOverlayAccessor
+import dev.wings.mixin.render.PlayerTabOverlayAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.player.Player

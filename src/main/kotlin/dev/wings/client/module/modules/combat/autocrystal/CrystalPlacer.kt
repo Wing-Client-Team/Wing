@@ -4,7 +4,7 @@ import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.MovementPrediction
 import dev.wings.client.shared.PlacedBlocks
 import dev.wings.client.shared.ServerState
-import dev.wings.mixin.MultiPlayerGameModeAccessor
+import dev.wings.mixin.player.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer

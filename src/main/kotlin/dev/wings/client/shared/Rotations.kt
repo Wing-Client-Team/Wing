@@ -1,6 +1,6 @@
 package dev.wings.client.shared
 
-import dev.wings.mixin.LocalPlayerAccessor
+import dev.wings.mixin.player.LocalPlayerAccessor
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.util.Mth

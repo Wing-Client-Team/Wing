@@ -7,7 +7,7 @@ import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.Labeled
 import dev.wings.client.shared.ServerMovement
 import dev.wings.client.shared.Shared
-import dev.wings.mixin.MultiPlayerGameModeAccessor
+import dev.wings.mixin.player.MultiPlayerGameModeAccessor
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.Minecraft
 import net.minecraft.client.player.LocalPlayer

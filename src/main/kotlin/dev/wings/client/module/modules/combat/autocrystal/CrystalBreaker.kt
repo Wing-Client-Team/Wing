@@ -5,7 +5,7 @@ import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.ServerState
 import dev.wings.client.shared.Timer
-import dev.wings.mixin.MultiPlayerGameModeAccessor
+import dev.wings.mixin.player.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
