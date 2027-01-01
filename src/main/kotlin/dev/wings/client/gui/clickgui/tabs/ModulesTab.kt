@@ -7,7 +7,7 @@ object ModulesTab : ClickGuiTab(
     "Modules",
     "Toggle modules and edit their settings."
 ) {
-    override fun createScreen(): ClickGuiTabScreen = ClickGuiScreen()
+    override fun createScreen(): Screen = ClickGuiScreen()
 
     override fun isScreen(screen: Screen): Boolean = screen is ClickGuiScreen
 }

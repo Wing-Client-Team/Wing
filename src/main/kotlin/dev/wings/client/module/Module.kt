@@ -1,5 +1,6 @@
 package dev.wings.client.module
 
+import androidx.compose.runtime.mutableStateOf
 import com.mojang.blaze3d.platform.InputConstants
 import dev.wings.client.module.setting.EnumSetting
 import dev.wings.client.module.setting.KeybindSetting
@@ -65,8 +66,10 @@ abstract class Module(
     val subModules: List<Module>
         get() = registeredSubModules
 
-    var enabled: Boolean = false
-        private set
+    // Compose state, so open screens redraw when the module is toggled.
+    private val enabledState = mutableStateOf(false)
+    val enabled: Boolean
+        get() = enabledState.value
 
     protected fun <T : Setting<*>> setting(setting: T): T {
         registeredSettings += setting
@@ -114,7 +117,7 @@ abstract class Module(
             return
         }
 
-        enabled = value
+        enabledState.value = value
         if (value) {
             onEnable()
         } else {

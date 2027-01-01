@@ -60,26 +60,6 @@ internal object UiEditorPresets {
             panelOpacity = 14.0,
             backdropOpacity = 40.0,
             panelWidth = 99.0
-        ),
-        ThemePreset(
-            name = "Christmas",
-            accent = 0xE0434E,
-            window = 0x0B1F14,
-            backdrop = 0x103322,
-            text = 0xEAF3E6,
-            brightText = 0xFFFFFF,
-            mutedText = 0xA8C9B3,
-            tooltip = 0x07140D,
-            panelOpacity = 17.0,
-            windowOpacity = 78.0,
-            tabBarOpacity = 88.0,
-            tooltipOpacity = 94.0,
-            borderOpacity = 50.0,
-            backdropOpacity = 45.0,
-            glowStrength = 10.0,
-            panelWidth = 99.0,
-            snowfall = true,
-            festiveDecorations = true
         )
     )
 
@@ -107,8 +87,6 @@ internal object UiEditorPresets {
         UiEditorSettings.bottomMargin.set(preset.bottomMargin)
         UiEditorSettings.showBorders.set(preset.showBorders)
         UiEditorSettings.showSeparators.set(preset.showSeparators)
-        UiEditorSettings.snowfall.set(preset.snowfall)
-        UiEditorSettings.festiveDecorations.set(preset.festiveDecorations)
     }
 
     fun isSelected(preset: ThemePreset): Boolean {
@@ -134,8 +112,6 @@ internal object UiEditorPresets {
             UiEditorSettings.screenMargin.value == preset.screenMargin &&
             UiEditorSettings.bottomMargin.value == preset.bottomMargin &&
             UiEditorSettings.showBorders.value == preset.showBorders &&
-            UiEditorSettings.showSeparators.value == preset.showSeparators &&
-            UiEditorSettings.snowfall.value == preset.snowfall &&
-            UiEditorSettings.festiveDecorations.value == preset.festiveDecorations
+            UiEditorSettings.showSeparators.value == preset.showSeparators
     }
 }

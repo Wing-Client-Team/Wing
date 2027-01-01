@@ -201,18 +201,6 @@ object UiEditorSettings {
         description = "Draw divider lines under headers, module rows, and settings."
     )
 
-    val snowfall = BooleanSetting(
-        name = "Snowfall",
-        defaultValue = false,
-        description = "Let snowflakes fall across the ClickGUI backdrop."
-    )
-
-    val festiveDecorations = BooleanSetting(
-        name = "Holiday Decorations",
-        defaultValue = false,
-        description = "Draw Christmas lights, snowy caps, candy-cane stripes, and a small tree."
-    )
-
     val colorSettings: List<ColorSetting> = listOf(
         accentColor,
         windowColor,
@@ -245,9 +233,7 @@ object UiEditorSettings {
 
     val optionSettings: List<BooleanSetting> = listOf(
         showBorders,
-        showSeparators,
-        snowfall,
-        festiveDecorations
+        showSeparators
     )
 
     val all: List<Setting<*>> = buildList {

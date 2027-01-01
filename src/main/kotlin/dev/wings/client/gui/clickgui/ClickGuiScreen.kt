@@ -1,23 +1,41 @@
 package dev.wings.client.gui.clickgui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.ClickGuiSettings
-import dev.wings.client.gui.clickgui.tabs.ClickGuiTabScreen
 import dev.wings.client.gui.clickgui.tabs.ModulesTab
-import dev.wings.client.gui.components.TooltipInfo
-import dev.wings.client.gui.components.clickAction
+import dev.wings.client.gui.compose.WingScreen
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleRegistery
 import dev.wings.client.module.ModuleTags
-import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.input.MouseButtonEvent
 import kotlin.math.abs
 
-class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
-    private val panels = mutableListOf<CategoryPanel>()
+class ClickGuiScreen : WingScreen(ModulesTab) {
+    private val panels = mutableStateListOf<CategoryPanel>()
 
-    private var draggedPanel: CategoryPanel? = null
+    private var draggedPanel by mutableStateOf<CategoryPanel?>(null)
     private var dragOffsetX = 0
     private var dragOffsetY = 0
+    private var dragStartX = 0
+    private var dragStartY = 0
+    private var dragMoved = false
+    private var pointerX = 0
+    private var pointerY = 0
     private var collisionEnabled = ClickGuiSettings.panelCollision.value
 
     override fun onTabInit() {
@@ -28,7 +46,12 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
 
         panels.clear()
         ModuleRegistery.populatedTags().forEach { tag ->
-            panels += CategoryPanel(tag, ModuleRegistery.modules(tag), expandedModules)
+            panels += CategoryPanel(
+                tag,
+                ModuleRegistery.modules(tag),
+                expandedModules,
+                tag in collapsedCategories
+            )
         }
 
         if (width != lastWidth || height != lastHeight) {
@@ -54,150 +77,136 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
         savePositions()
     }
 
-    override fun renderContent(graphics: GuiGraphicsExtractor) {
-        syncCollisionSetting()
-        panels.forEach { panel ->
-            panel.render(graphics, font, mouseX, mouseY, height)
-        }
-    }
-
-    override fun contentMouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
-        layoutPanels()
-        syncCollisionSetting()
-
-        val panel = panelAt(mouseX, mouseY) ?: return false
-        bringToFront(panel)
-
-        if (panel.isHeader(mouseX, mouseY)) {
-            if (panel.isCollapseButton(mouseX, mouseY)) {
-                if (event.isLeftMouse()) {
-                    panel.collapseExpanded()
-                    layoutPanels()
-                }
-                return true
-            }
-
-            if (event.isLeftMouse()) {
-                draggedPanel = panel
-                dragOffsetX = mouseX - panel.x
-                dragOffsetY = mouseY - panel.y
-                setDragging(true)
-            }
-            return true
-        }
-
-        if (panel.mouseClicked(mouseX, mouseY, event.clickAction())) {
-            layoutPanels()
+    @Composable
+    override fun Content() {
+        LaunchedEffect(ClickGuiSettings.panelCollision.value) {
             syncCollisionSetting()
-            resolveOrRelocate(panel)
-            savePositions()
         }
-        return true
-    }
 
-    override fun contentMouseDragged(
-        event: MouseButtonEvent,
-        dragX: Double,
-        dragY: Double
-    ): Boolean {
-        val panel = draggedPanel
-        if (panel != null) {
-            if (!event.isLeftMouse()) {
-                return false
-            }
+        // Panel drags are followed here, on a node that does not move, so the
+        // mouse position stays in screen coordinates.
+        Box(
+            Modifier.fillMaxSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val position = event.changes.firstOrNull()?.position ?: continue
+                        pointerX = (position.x / density).toInt()
+                        pointerY = (position.y / density).toInt()
 
-            val previous = snapshotPositions()
-            val oldX = panel.x
-            val oldY = panel.y
-
-            panel.x = (event.x().toInt() - dragOffsetX)
-                .coerceIn(0, maxOf(0, width - panel.width))
-            panel.y = event.y().toInt() - dragOffsetY
-            placePanel(panel)
-
-            if (!resolveCollisions(panel)) {
-                val targetX = panel.x
-                val targetY = panel.y
-                val slides = if (abs(targetX - oldX) >= abs(targetY - oldY)) {
-                    listOf(targetX to oldY, oldX to targetY, oldX to oldY)
-                } else {
-                    listOf(oldX to targetY, targetX to oldY, oldX to oldY)
-                }
-
-                var resolved = false
-                for ((x, y) in slides.distinct()) {
-                    if (x == targetX && y == targetY) {
-                        continue
-                    }
-
-                    panel.x = x
-                    panel.y = y
-                    placePanel(panel)
-                    if (resolveCollisions(panel)) {
-                        resolved = true
-                        break
+                        if (draggedPanel != null && event.type != PointerEventType.Press) {
+                            if (event.buttons.isPrimaryPressed) {
+                                dragPanel()
+                            } else {
+                                releasePanel()
+                            }
+                        }
                     }
                 }
-
-                if (!resolved) {
-                    restorePositions(previous)
+            }
+        ) {
+            panels.forEach { panel ->
+                key(panel.tag) {
+                    CategoryPanelView(
+                        panel,
+                        panel.height,
+                        Modifier.offset(panel.x.dp, panel.y.dp),
+                        onPress = { bringToFront(panel) },
+                        onHeaderPress = {
+                            draggedPanel = panel
+                            dragOffsetX = pointerX - panel.x
+                            dragOffsetY = pointerY - panel.y
+                            dragStartX = pointerX
+                            dragStartY = pointerY
+                            dragMoved = false
+                        },
+                        onContentUsed = {
+                            syncCollisionSetting()
+                            resolveOrRelocate(panel)
+                            savePositions()
+                        }
+                    )
                 }
             }
-            return true
-        }
-
-        return panels.any { candidate ->
-            candidate.mouseDragged(mouseX, mouseY, event.clickAction())
         }
     }
 
-    override fun contentMouseReleased(event: MouseButtonEvent): Boolean {
-        val panel = draggedPanel
-        if (panel != null) {
-            draggedPanel = null
-            setDragging(false)
+    private fun dragPanel() {
+        val panel = draggedPanel ?: return
+        if (!dragMoved) {
+            if (abs(pointerX - dragStartX) <= 2 && abs(pointerY - dragStartY) <= 2) {
+                return
+            }
+            dragMoved = true
+        }
+        val previous = snapshotPositions()
+        val oldX = panel.x
+        val oldY = panel.y
+
+        panel.x = (pointerX - dragOffsetX)
+            .coerceIn(0, maxOf(0, width - panel.width))
+        panel.y = pointerY - dragOffsetY
+        placePanel(panel)
+
+        if (!resolveCollisions(panel)) {
+            val targetX = panel.x
+            val targetY = panel.y
+            val slides = if (abs(targetX - oldX) >= abs(targetY - oldY)) {
+                listOf(targetX to oldY, oldX to targetY, oldX to oldY)
+            } else {
+                listOf(oldX to targetY, targetX to oldY, oldX to oldY)
+            }
+
+            var resolved = false
+            for ((x, y) in slides.distinct()) {
+                if (x == targetX && y == targetY) {
+                    continue
+                }
+
+                panel.x = x
+                panel.y = y
+                placePanel(panel)
+                if (resolveCollisions(panel)) {
+                    resolved = true
+                    break
+                }
+            }
+
+            if (!resolved) {
+                restorePositions(previous)
+            }
+        }
+    }
+
+    private fun releasePanel() {
+        val panel = draggedPanel ?: return
+        val moved = dragMoved
+        draggedPanel = null
+        dragMoved = false
+        if (!moved) {
+            togglePanelCollapsed(panel)
+        } else {
             savePositions()
-            return true
         }
-
-        panels.forEach { candidate ->
-            candidate.mouseReleased(event.x().toInt(), event.y().toInt(), event.clickAction())
-        }
-        return panels.isNotEmpty()
     }
 
-    override fun contentMouseScrolled(
-        mouseX: Double,
-        mouseY: Double,
-        horizontal: Double,
-        vertical: Double
-    ): Boolean {
-        layoutPanels()
-
-        val panel = panelAt(mouseX.toInt(), mouseY.toInt()) ?: return false
-        if (panel.maxScroll() <= 0) {
-            return false
+    private fun togglePanelCollapsed(panel: CategoryPanel) {
+        panel.toggleCollapsed()
+        if (panel.collapsed) {
+            collapsedCategories.add(panel.tag)
+        } else {
+            collapsedCategories.remove(panel.tag)
         }
-
-        val amount = (vertical * 20.0).toInt()
-        panel.scroll = (panel.scroll - amount).coerceIn(0, panel.maxScroll())
         panel.layout(height)
-        return true
-    }
-
-    override fun contentTooltipAt(mouseX: Int, mouseY: Int): TooltipInfo? {
-        val panel = panelAt(mouseX, mouseY) ?: return null
-        return panel.tooltipAt(mouseX, mouseY)
-    }
-
-    override fun shouldShowTooltip(): Boolean = draggedPanel == null
-
-    override fun onTabRemoved() {
+        syncCollisionSetting()
+        resolveOrRelocate(panel)
         savePositions()
     }
 
-    private fun panelAt(x: Int, y: Int): CategoryPanel? {
-        return panels.asReversed().firstOrNull { it.contains(x, y) }
+    override fun tooltipsAllowed(): Boolean = draggedPanel == null
+
+    override fun onTabRemoved() {
+        savePositions()
     }
 
     private fun bringToFront(panel: CategoryPanel) {
@@ -623,12 +632,14 @@ class ClickGuiScreen : ClickGuiTabScreen(ModulesTab) {
 
     companion object {
         private val savedPositions = mutableMapOf<ModuleTags, PanelPosition>()
-        private val expandedModules = mutableSetOf<Module>()
+        private val expandedModules = mutableStateSetOf<Module>()
+        private val collapsedCategories = mutableStateSetOf<ModuleTags>()
         private var lastWidth = -1
         private var lastHeight = -1
 
         fun resetLayout() {
             savedPositions.clear()
+            collapsedCategories.clear()
             lastWidth = -1
             lastHeight = -1
         }

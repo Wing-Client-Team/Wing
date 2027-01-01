@@ -1,101 +1,80 @@
 package dev.wings.client.gui.editor.controls
 
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.clickgui.ClickGuiTheme
-import dev.wings.client.gui.components.ClickAction
-import dev.wings.client.gui.components.GuiComponent
 import dev.wings.client.gui.components.TooltipInfo
+import dev.wings.client.gui.compose.WingText
+import dev.wings.client.gui.compose.drawHeight
+import dev.wings.client.gui.compose.drawWidth
+import dev.wings.client.gui.compose.fill
+import dev.wings.client.gui.compose.rememberHover
+import dev.wings.client.gui.compose.wingFrame
+import dev.wings.client.gui.compose.wingMouse
 import dev.wings.client.gui.editor.model.EditorColorTarget
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
 
-internal class ColorTargetRow(
-    private val target: EditorColorTarget,
-    private val onSelect: () -> Unit
-) : GuiComponent() {
-    override val height: Int = 15
-
-    var selected: Boolean = false
-
-    fun tooltip(): TooltipInfo {
-        return TooltipInfo(
+@Composable
+internal fun ColorTargetRow(target: EditorColorTarget, selected: Boolean, onSelect: () -> Unit) {
+    val (source, hovered) = rememberHover(
+        TooltipInfo(
             "${target.label} Color",
             "${target.description} Left-click to select it, then adjust the RGB channels below."
         )
-    }
+    )
 
-    override fun render(
-        graphics: GuiGraphicsExtractor,
-        font: Font,
-        mouseX: Int,
-        mouseY: Int
+    Row(
+        Modifier.fillMaxWidth()
+            .height(15.dp)
+            .hoverable(source)
+            .wingMouse { press ->
+                if (!press.secondary) onSelect()
+                !press.secondary
+            }
+            .drawBehind {
+                if (selected) {
+                    fill(
+                        0f,
+                        0f,
+                        drawWidth,
+                        drawHeight,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 0x2E)
+                    )
+                    fill(0f, 0f, 2f, drawHeight, ClickGuiTheme.accent)
+                } else if (hovered) {
+                    fill(
+                        0f,
+                        0f,
+                        drawWidth,
+                        drawHeight,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.settingHover, 0x14)
+                    )
+                }
+            }
+            .padding(start = 7.dp, end = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        val hovered = isHovered(mouseX, mouseY)
-        val textY = y + (height - font.lineHeight + 1) / 2
-
-        if (selected) {
-            graphics.fill(
-                x,
-                y,
-                x + width,
-                y + height,
-                ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 0x2E)
-            )
-            graphics.fill(x, y, x + 2, y + height, ClickGuiTheme.accent)
-        } else if (hovered) {
-            graphics.fill(
-                x,
-                y,
-                x + width,
-                y + height,
-                ClickGuiTheme.withAlpha(ClickGuiTheme.settingHover, 0x14)
-            )
-        }
-
-        graphics.text(
-            font,
+        WingText(
             target.label,
-            x + 7,
-            textY,
             if (selected) ClickGuiTheme.textEnabled else ClickGuiTheme.text,
-            true
+            Modifier.weight(1f)
         )
-
-        val swatchRight = x + width - 5
-        val swatchLeft = swatchRight - 14
-        val swatchTop = y + 3
-        val swatchBottom = y + height - 3
-        graphics.fill(
-            swatchLeft - 1,
-            swatchTop - 1,
-            swatchRight + 1,
-            swatchBottom + 1,
-            ClickGuiTheme.panelBorder
+        WingText(target.setting.hex(), ClickGuiTheme.textEnabled)
+        Spacer(Modifier.width(5.dp))
+        Box(
+            Modifier.size(14.dp, 9.dp)
+                .wingFrame(ClickGuiTheme.opaque(target.setting.value), ClickGuiTheme.panelBorder)
         )
-        graphics.fill(
-            swatchLeft,
-            swatchTop,
-            swatchRight,
-            swatchBottom,
-            ClickGuiTheme.opaque(target.setting.value)
-        )
-
-        val hex = target.setting.hex()
-        graphics.text(
-            font,
-            hex,
-            swatchLeft - 5 - font.width(hex),
-            textY,
-            ClickGuiTheme.textEnabled,
-            true
-        )
-    }
-
-    override fun mouseClicked(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {
-        if (!isHovered(mouseX, mouseY) || action != ClickAction.LEFT) {
-            return false
-        }
-
-        onSelect()
-        return true
     }
 }

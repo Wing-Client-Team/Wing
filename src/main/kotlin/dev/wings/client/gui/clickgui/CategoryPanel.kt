@@ -1,231 +1,219 @@
 package dev.wings.client.gui.clickgui
 
-import dev.wings.client.gui.components.ClickAction
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.components.TooltipInfo
-import dev.wings.client.gui.editor.settings.UiEditorSettings
+import dev.wings.client.gui.compose.WingText
+import dev.wings.client.gui.compose.afterPress
+import dev.wings.client.gui.compose.drawHeight
+import dev.wings.client.gui.compose.drawWidth
+import dev.wings.client.gui.compose.fill
+import dev.wings.client.gui.compose.rememberHover
+import dev.wings.client.gui.compose.wingFrame
+import dev.wings.client.gui.compose.wingMouse
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import dev.wings.client.module.setting.ColorSetting
 
-// category panel 
+// category panel
 
+// Position and size of one panel. Heights are computed rather than measured,
+// so the screen can arrange panels before anything is drawn.
 class CategoryPanel(
     val tag: ModuleTags,
     sourceModules: List<Module>,
-    private val expandedModules: MutableSet<Module>
+    internal val expandedModules: MutableSet<Module>,
+    initialCollapsed: Boolean = false
 ) {
-    private val buttons = sourceModules
-        .sortedBy { it.name }
-        .map { module -> ModuleButton(module, expandedModules) }
+    internal val modules = sourceModules.sortedBy { it.name }
+    internal val openPalettes = mutableStateSetOf<ColorSetting>()
+
+    var collapsed by mutableStateOf(initialCollapsed)
+        private set
 
     val width: Int
         get() = ClickGuiTheme.panelWidth
 
-    var x: Int = 0
-    var y: Int = 0
-    var height: Int = 0
-        private set
-    var heightLimit: Int = Int.MAX_VALUE
-    var scroll: Int = 0
+    var x: Int by mutableIntStateOf(0)
+    var y: Int by mutableIntStateOf(0)
+    var heightLimit: Int by mutableIntStateOf(Int.MAX_VALUE)
+    private var screenHeight by mutableIntStateOf(0)
 
-    private var headerHover = 0.0f
+    val height: Int
+        get() {
+            val availableHeight = (screenHeight - ClickGuiTheme.bottomMargin - y)
+                .coerceAtLeast(minimumHeight)
+            val maxHeight = minOf(availableHeight, heightLimit)
+                .coerceAtLeast(minimumHeight)
+            return naturalHeight.coerceAtMost(maxHeight)
+        }
 
-    val contentTop: Int
-        get() = y + ClickGuiTheme.panelHeader + 1
+    private val collapsedHeight: Int
+        get() = ClickGuiTheme.panelHeader + 1
 
     val minimumHeight: Int
-        get() = ClickGuiTheme.panelHeader + 1 + ClickGuiTheme.rowHeight
+        get() = if (collapsed) collapsedHeight else ClickGuiTheme.panelHeader + 1 + ClickGuiTheme.rowHeight
 
     val naturalHeight: Int
-        get() = ClickGuiTheme.panelHeader + 1 + contentHeight()
+        get() = if (collapsed) {
+            collapsedHeight
+        } else {
+            ClickGuiTheme.panelHeader + 1 +
+                modules.sumOf { moduleHeight(it, width, expandedModules, openPalettes) }
+        }
 
-    fun contentHeight(): Int = buttons.sumOf { it.height }
-
-    fun maxScroll(): Int {
-        val visibleContent = (height - ClickGuiTheme.panelHeader - 1).coerceAtLeast(0)
-        return (contentHeight() - visibleContent).coerceAtLeast(0)
+    fun toggleCollapsed() {
+        collapsed = !collapsed
     }
 
     fun layout(screenHeight: Int) {
-        val availableHeight = (screenHeight - ClickGuiTheme.bottomMargin - y)
-            .coerceAtLeast(minimumHeight)
-        val maxHeight = minOf(availableHeight, heightLimit)
-            .coerceAtLeast(minimumHeight)
-        height = naturalHeight.coerceAtMost(maxHeight)
-        scroll = scroll.coerceIn(0, maxScroll())
-
-        var top = contentTop - scroll
-        buttons.forEach { button ->
-            button.layout(x, top, width)
-            top += button.height
-        }
-    }
-
-    fun contains(mouseX: Int, mouseY: Int): Boolean {
-        return mouseX >= x && mouseX < x + width &&
-            mouseY >= y && mouseY < y + height
-    }
-
-    fun isHeader(mouseX: Int, mouseY: Int): Boolean {
-        return contains(mouseX, mouseY) && mouseY < y + ClickGuiTheme.panelHeader
-    }
-
-    fun isCollapseButton(mouseX: Int, mouseY: Int): Boolean {
-        if (!hasExpandedModules()) {
-            return false
-        }
-
-        return mouseX >= x + width - ClickGuiTheme.panelHeader &&
-            mouseX < x + width &&
-            mouseY >= y &&
-            mouseY < y + ClickGuiTheme.panelHeader
+        this.screenHeight = screenHeight
     }
 
     fun collapseExpanded() {
-        buttons.forEach { button -> button.collapse() }
+        modules.forEach { collapseModule(it, expandedModules) }
     }
 
-    private fun hasExpandedModules(): Boolean = buttons.any { button -> button.hasExpanded() }
+    fun hasExpandedModules(): Boolean = modules.any { hasExpanded(it, expandedModules) }
+}
 
-    fun render(
-        graphics: GuiGraphicsExtractor,
-        font: Font,
-        mouseX: Int,
-        mouseY: Int,
-        screenHeight: Int
+/**
+ * Draws a panel at whatever position the modifier gives it.
+ * onContentUsed runs after a click on a row or control has been handled.
+ */
+@Composable
+internal fun CategoryPanelView(
+    panel: CategoryPanel,
+    height: Int,
+    modifier: Modifier,
+    onPress: () -> Unit = {},
+    onHeaderPress: () -> Unit = {},
+    onContentUsed: () -> Unit = {}
+) {
+    Column(
+        modifier
+            .size(panel.width.dp, height.dp)
+            .afterPress { onPress() }
+            .wingFrame(ClickGuiTheme.panelBody, ClickGuiTheme.panelBorder)
     ) {
-        layout(screenHeight)
+        PanelHeader(panel, onHeaderPress)
 
-        val headerHovered = isHeader(mouseX, mouseY)
-        headerHover = approach(headerHover, if (headerHovered) 1.0f else 0.0f, 0.3f)
+        if (!panel.collapsed) {
+            Column(
+                Modifier.fillMaxSize()
+                    .afterPress { handled -> if (handled) onContentUsed() }
+                    .clipToBounds()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                panel.modules.forEach { module ->
+                    key(module) {
+                        ModuleButton(module, panel.expandedModules, panel.openPalettes)
+                    }
+                }
+            }
+        }
+    }
+}
 
-        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, ClickGuiTheme.panelBorder)
-        graphics.fill(x, y, x + width, y + height, ClickGuiTheme.panelBody)
+@Composable
+private fun PanelHeader(panel: CategoryPanel, onPress: () -> Unit) {
+    val (source, hovered) = rememberHover()
+    val hover by animateFloatAsState(if (hovered) 1f else 0f, tween(60))
 
-        val headerAlpha = (112 + 23 * headerHover).toInt()
-        graphics.fill(
-            x,
-            y,
-            x + width,
-            y + ClickGuiTheme.panelHeader,
-            ClickGuiTheme.withAlpha(ClickGuiTheme.accent, headerAlpha)
+    Box(
+        Modifier.fillMaxWidth()
+            .height((ClickGuiTheme.panelHeader + 1).dp)
+            .hoverable(source)
+            .wingMouse { press ->
+                if (!press.secondary) onPress()
+                true
+            }
+            .drawBehind {
+                fill(
+                    0f,
+                    0f,
+                    drawWidth,
+                    drawHeight - 1,
+                    ClickGuiTheme.withAlpha(ClickGuiTheme.accent, (112 + 23 * hover).toInt())
+                )
+                fill(0f, drawHeight - 1, drawWidth, drawHeight, ClickGuiTheme.headerLine)
+            }
+    ) {
+        WingText(
+            panel.tag.displayName,
+            ClickGuiTheme.textHeader,
+            Modifier.align(Alignment.CenterStart).padding(start = 2.dp, bottom = 1.dp)
         )
-        if (UiEditorSettings.festiveDecorations.value && UiEditorSettings.showSeparators.value) {
-            HolidayDecor.renderCandyLine(
-                graphics,
-                x,
-                y + ClickGuiTheme.panelHeader,
-                width,
-                1
+        if (!panel.collapsed && panel.hasExpandedModules()) {
+            CollapseButton(
+                Modifier.align(Alignment.TopEnd),
+                panel::collapseExpanded
             )
         } else {
-            graphics.fill(
-                x,
-                y + ClickGuiTheme.panelHeader,
-                x + width,
-                y + ClickGuiTheme.panelHeader + 1,
-                ClickGuiTheme.headerLine
-            )
-        }
-        HolidayDecor.renderSnowCap(graphics, x, y, width, tag.ordinal * 31 + 7)
-        graphics.text(
-            font,
-            tag.displayName,
-            x + 2,
-            y + (ClickGuiTheme.panelHeader - font.lineHeight + 1) / 2,
-            ClickGuiTheme.textHeader,
-            true
-        )
-
-        if (hasExpandedModules()) {
-            val buttonLeft = x + width - ClickGuiTheme.panelHeader + 2
-            if (isCollapseButton(mouseX, mouseY)) {
-                graphics.fill(
-                    buttonLeft,
-                    y + 2,
-                    x + width - 2,
-                    y + ClickGuiTheme.panelHeader - 2,
-                    ClickGuiTheme.withAlpha(ClickGuiTheme.textHeader, 0x28)
-                )
-            }
-
-            val indicator = "-"
-            graphics.text(
-                font,
-                indicator,
-                x + width - 4 - font.width(indicator),
-                y + (ClickGuiTheme.panelHeader - font.lineHeight + 1) / 2,
+            WingText(
+                if (panel.collapsed) "+" else "-",
                 ClickGuiTheme.textHeader,
+                Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, bottom = 1.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollapseButton(modifier: Modifier, onClick: () -> Unit) {
+    val (source, hovered) = rememberHover(
+        TooltipInfo("Collapse All", "Collapse every expanded module in this category.")
+    )
+
+    Box(
+        modifier
+            .width(ClickGuiTheme.panelHeader.dp)
+            .fillMaxHeight()
+            .hoverable(source)
+            .wingMouse { press ->
+                if (!press.secondary) onClick()
                 true
-            )
-        }
-
-        val clipTop = contentTop
-        val clipBottom = y + height
-        if (clipBottom <= clipTop) {
-            return
-        }
-
-        graphics.enableScissor(x, clipTop, x + width, clipBottom)
-        buttons.forEach { button ->
-            if (button.y + button.height > clipTop && button.y < clipBottom) {
-                button.render(graphics, font, mouseX, mouseY)
             }
-        }
-        graphics.disableScissor()
-    }
-
-    fun mouseClicked(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {
-        if (!isContentVisible(mouseX, mouseY)) {
-            return false
-        }
-
-        val target = buttonAt(mouseX, mouseY) ?: return false
-        return target.mouseClicked(mouseX, mouseY, action)
-    }
-
-    fun mouseDragged(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {
-        return buttons.any { buttonUnderMouse ->
-            buttonUnderMouse.mouseDragged(mouseX, mouseY, action)
-        }
-    }
-
-    fun mouseReleased(mouseX: Int, mouseY: Int, action: ClickAction) {
-        buttons.forEach { buttonUnderMouse ->
-            buttonUnderMouse.mouseReleased(mouseX, mouseY, action)
-        }
-    }
-
-    fun tooltipAt(mouseX: Int, mouseY: Int): TooltipInfo? {
-        if (isCollapseButton(mouseX, mouseY)) {
-            return TooltipInfo(
-                "Collapse All",
-                "Collapse every expanded module in this category."
-            )
-        }
-
-        if (!isContentVisible(mouseX, mouseY)) {
-            return null
-        }
-
-        return buttonAt(mouseX, mouseY)?.tooltipAt(mouseX, mouseY)
-    }
-
-    private fun isContentVisible(mouseX: Int, mouseY: Int): Boolean {
-        return mouseX >= x && mouseX < x + width &&
-            mouseY >= contentTop && mouseY < y + height
-    }
-
-    private fun buttonAt(mouseX: Int, mouseY: Int): ModuleButton? {
-        return buttons.firstOrNull { it.contains(mouseX, mouseY) }
-    }
-
-    private fun approach(current: Float, target: Float, step: Float): Float {
-        return when {
-            current < target -> minOf(target, current + step)
-            current > target -> maxOf(target, current - step)
-            else -> target
-        }
+            .drawBehind {
+                if (hovered) {
+                    fill(
+                        2f,
+                        2f,
+                        drawWidth - 2,
+                        drawHeight - 3,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.textHeader, 0x28)
+                    )
+                }
+            }
+    ) {
+        WingText(
+            "-",
+            ClickGuiTheme.textHeader,
+            Modifier.align(Alignment.CenterEnd).padding(end = 4.dp, bottom = 1.dp)
+        )
     }
 }

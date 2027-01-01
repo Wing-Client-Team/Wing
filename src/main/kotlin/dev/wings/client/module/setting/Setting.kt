@@ -1,5 +1,9 @@
 package dev.wings.client.module.setting
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
 abstract class Setting<T>(
     val name: String,
     defaultValue: T,
@@ -7,7 +11,8 @@ abstract class Setting<T>(
 ) {
     val defaultValue: T = defaultValue
 
-    var value: T = defaultValue
+    // Compose state, so open screens redraw when the value changes.
+    var value: T by mutableStateOf(defaultValue)
         protected set
 
     // The ClickGUI hides the setting while this returns false.

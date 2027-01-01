@@ -7,7 +7,7 @@ abstract class ClickGuiTab(
     val name: String,
     val description: String
 ) {
-    abstract fun createScreen(): ClickGuiTabScreen
+    abstract fun createScreen(): Screen
 
     abstract fun isScreen(screen: Screen): Boolean
 

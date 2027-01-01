@@ -1,54 +1,47 @@
 package dev.wings.client.gui.clickgui.tabs
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.clickgui.ClickGuiTheme
-import dev.wings.client.gui.clickgui.HolidayDecor
-import dev.wings.client.gui.editor.settings.UiEditorSettings
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import dev.wings.client.gui.compose.WingText
+import dev.wings.client.gui.compose.drawHeight
+import dev.wings.client.gui.compose.drawWidth
+import dev.wings.client.gui.compose.fill
+import dev.wings.client.gui.compose.wingFrame
 
 // Shared framed window used by tabs and the UI Editor preview.
-internal fun renderWindowFrame(
-    graphics: GuiGraphicsExtractor,
-    font: Font,
-    x: Int,
-    y: Int,
-    width: Int,
-    height: Int,
-    title: String
-) {
-    graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, ClickGuiTheme.panelBorder)
-    graphics.fill(x, y, x + width, y + height, ClickGuiTheme.windowBody)
-    graphics.fill(
-        x,
-        y,
-        x + width,
-        y + ClickGuiTheme.panelHeader,
-        ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 112)
-    )
-    if (UiEditorSettings.festiveDecorations.value && UiEditorSettings.showSeparators.value) {
-        HolidayDecor.renderCandyLine(
-            graphics,
-            x,
-            y + ClickGuiTheme.panelHeader,
-            width,
-            1
-        )
-    } else {
-        graphics.fill(
-            x,
-            y + ClickGuiTheme.panelHeader,
-            x + width,
-            y + ClickGuiTheme.panelHeader + 1,
-            ClickGuiTheme.headerLine
-        )
+@Composable
+internal fun WingWindow(title: String, modifier: Modifier, content: @Composable () -> Unit) {
+    Column(modifier.wingFrame(ClickGuiTheme.windowBody, ClickGuiTheme.panelBorder)) {
+        Box(
+            Modifier.fillMaxWidth()
+                .height((ClickGuiTheme.panelHeader + 1).dp)
+                .drawBehind {
+                    fill(
+                        0f,
+                        0f,
+                        drawWidth,
+                        drawHeight - 1,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.accent, 112)
+                    )
+                    fill(0f, drawHeight - 1, drawWidth, drawHeight, ClickGuiTheme.headerLine)
+                }
+                .padding(start = 3.dp, bottom = 1.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            WingText(title, ClickGuiTheme.textHeader)
+        }
+        Box(Modifier.fillMaxSize()) {
+            content()
+        }
     }
-    HolidayDecor.renderSnowCap(graphics, x, y, width, title.hashCode())
-    graphics.text(
-        font,
-        title,
-        x + 3,
-        y + (ClickGuiTheme.panelHeader - font.lineHeight + 1) / 2,
-        ClickGuiTheme.textHeader,
-        true
-    )
 }

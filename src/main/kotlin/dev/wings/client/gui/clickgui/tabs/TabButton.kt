@@ -1,87 +1,51 @@
 package dev.wings.client.gui.clickgui.tabs
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.clickgui.ClickGuiTheme
-import dev.wings.client.gui.components.ClickAction
+import dev.wings.client.gui.compose.WingText
+import dev.wings.client.gui.compose.drawHeight
+import dev.wings.client.gui.compose.drawWidth
+import dev.wings.client.gui.compose.fill
+import dev.wings.client.gui.compose.rememberHover
+import dev.wings.client.gui.compose.wingFrame
+import dev.wings.client.gui.compose.wingMouse
 import dev.wings.client.gui.components.TooltipInfo
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
 
-class TabButton(
-    val label: String,
-    val description: String,
-    private val action: () -> Unit
-) {
-    var x: Int = 0
-        private set
-    var y: Int = 0
-        private set
-    var width: Int = 0
-        private set
-    val height: Int = ClickGuiTheme.BUTTON_HEIGHT
+@Composable
+internal fun TabButton(label: String, description: String, modifier: Modifier, onClick: () -> Unit) {
+    val (source, hovered) = rememberHover(TooltipInfo(label, description))
+    val hover by animateFloatAsState(if (hovered) 1f else 0f, tween(60))
 
-    private var hoverProgress = 0.0f
-
-    fun layout(x: Int, y: Int, width: Int) {
-        this.x = x
-        this.y = y
-        this.width = width
-    }
-
-    fun contains(mouseX: Int, mouseY: Int): Boolean {
-        return mouseX >= x && mouseX < x + width &&
-            mouseY >= y && mouseY < y + height
-    }
-
-    fun render(graphics: GuiGraphicsExtractor, font: Font, mouseX: Int, mouseY: Int) {
-        val hovered = contains(mouseX, mouseY)
-        hoverProgress = approach(hoverProgress, if (hovered) 1.0f else 0.0f, 0.3f)
-
-        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, ClickGuiTheme.buttonBorder)
-        graphics.fill(x, y, x + width, y + height, ClickGuiTheme.buttonFill)
-        if (hoverProgress > 0.01f) {
-            graphics.fill(
-                x + 1,
-                y + 1,
-                x + width - 1,
-                y + height - 1,
-                ClickGuiTheme.withAlpha(
-                    ClickGuiTheme.buttonHover,
-                    (0x1F * hoverProgress).toInt()
+    Box(
+        modifier
+            .height(ClickGuiTheme.BUTTON_HEIGHT.dp)
+            .hoverable(source)
+            .wingMouse { press ->
+                if (!press.secondary) onClick()
+                !press.secondary
+            }
+            .wingFrame(ClickGuiTheme.buttonFill, ClickGuiTheme.buttonBorder)
+            .drawBehind {
+                fill(
+                    1f,
+                    1f,
+                    drawWidth - 1,
+                    drawHeight - 1,
+                    ClickGuiTheme.withAlpha(ClickGuiTheme.buttonHover, (0x1F * hover).toInt())
                 )
-            )
-        }
-
-        graphics.text(
-            font,
-            label,
-            x + (width - font.width(label)) / 2,
-            y + (height - font.lineHeight + 1) / 2,
-            ClickGuiTheme.textHeader,
-            true
-        )
-    }
-
-    fun mouseClicked(mouseX: Int, mouseY: Int, click: ClickAction): Boolean {
-        if (click != ClickAction.LEFT || !contains(mouseX, mouseY)) {
-            return false
-        }
-
-        action()
-        return true
-    }
-
-    fun tooltip(): TooltipInfo? {
-        if (description.isBlank()) {
-            return null
-        }
-        return TooltipInfo(label, description)
-    }
-
-    private fun approach(current: Float, target: Float, step: Float): Float {
-        return when {
-            current < target -> minOf(target, current + step)
-            current > target -> maxOf(target, current - step)
-            else -> target
-        }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        WingText(label, ClickGuiTheme.textHeader)
     }
 }

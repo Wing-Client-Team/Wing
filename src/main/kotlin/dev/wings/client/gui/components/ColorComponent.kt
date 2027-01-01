@@ -1,392 +1,277 @@
 package dev.wings.client.gui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.clickgui.ClickGuiTheme
+import dev.wings.client.gui.compose.WingMouse
+import dev.wings.client.gui.compose.WingText
+import dev.wings.client.gui.compose.drawHeight
+import dev.wings.client.gui.compose.drawWidth
+import dev.wings.client.gui.compose.fill
+import dev.wings.client.gui.compose.rememberHover
+import dev.wings.client.gui.compose.wingMouse
+import dev.wings.client.gui.compose.wingText
 import dev.wings.client.module.setting.ColorSetting
-import net.minecraft.client.gui.Font
-import net.minecraft.client.gui.GuiGraphicsExtractor
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+private const val TAU = 6.2831855f
+private const val PICKER_TOP_PADDING = 7
+private const val WHEEL_GAP = 7
+private const val VALUE_TRACK_HEIGHT = 7
+private const val PICKER_BOTTOM_PADDING = 6
+
+private enum class PickerDrag { NONE, WHEEL, VALUE }
+
+private fun wheelSize(width: Int): Int = minOf(72, (width - 16).coerceAtLeast(20))
+
+internal fun pickerHeight(width: Int): Int {
+    return PICKER_TOP_PADDING + wheelSize(width) + WHEEL_GAP +
+        VALUE_TRACK_HEIGHT + PICKER_BOTTOM_PADDING
+}
+
 // Compact color row that expands into an HSV color wheel palette. The wheel
 // selects hue and saturation, and the gradient bar underneath controls value.
-class ColorComponent(
-    setting: ColorSetting
-) : SettingComponent<ColorSetting>(setting) {
-    private var expanded = false
-    private var draggingWheel = false
-    private var draggingValue = false
-    private var hoverProgress = 0.0f
-    private var pointerInPicker = false
+@Composable
+fun ColorComponent(setting: ColorSetting, openPalettes: MutableSet<ColorSetting>) {
+    val expanded = setting in openPalettes
 
-    private var hue = 0f
-    private var saturation = 0f
-    private var value = 0f
-    private var lastRgb = -1
-
-    init {
-        syncFromSetting(force = true)
-    }
-
-    override val height: Int
-        get() = headerHeight + if (expanded) pickerHeight() else 0
-
-    private val headerHeight: Int
-        get() = ClickGuiTheme.settingHeight
-
-    override fun render(
-        graphics: GuiGraphicsExtractor,
-        font: Font,
-        mouseX: Int,
-        mouseY: Int
-    ) {
-        syncFromSetting()
-
-        val headerHeight = ClickGuiTheme.settingHeight
-        val headerHovered = isHeaderHovered(mouseX, mouseY)
-        pointerInPicker = expanded && isHovered(mouseX, mouseY) && !headerHovered
-        hoverProgress = approach(hoverProgress, if (headerHovered) 1.0f else 0.0f, 0.3f)
-
-        graphics.fill(
-            x + 1,
-            y,
-            x + width - 1,
-            y + headerHeight,
-            ClickGuiTheme.settingFill
-        )
+    Column(Modifier.fillMaxWidth()) {
+        ColorHeader(setting, expanded) {
+            if (!openPalettes.remove(setting)) openPalettes.add(setting)
+        }
         if (expanded) {
-            graphics.fill(
-                x + 1,
-                y,
-                x + width - 1,
-                y + headerHeight,
-                ClickGuiTheme.withAlpha(ClickGuiTheme.rowEnabled, 0x28)
-            )
+            ColorPicker(setting)
         }
-        if (hoverProgress > 0.01f) {
-            graphics.fill(
-                x + 1,
-                y,
-                x + width - 1,
-                y + headerHeight,
-                ClickGuiTheme.withAlpha(
-                    ClickGuiTheme.settingHover,
-                    (0x14 * hoverProgress).toInt()
+    }
+}
+
+@Composable
+private fun ColorHeader(setting: ColorSetting, expanded: Boolean, onToggle: () -> Unit) {
+    val (source, hovered) = rememberHover(setting.tooltip())
+    val hover by animateFloatAsState(if (hovered) 1f else 0f, tween(60))
+    val measurer = rememberTextMeasurer()
+    val style = wingText(ClickGuiTheme.text)
+    val density = LocalDensity.current.density
+
+    BoxWithConstraints(
+        Modifier.fillMaxWidth()
+            .height(ClickGuiTheme.settingHeight.dp)
+            .hoverable(source)
+            .wingMouse { press ->
+                if (!press.secondary) onToggle()
+                !press.secondary
+            }
+            .drawBehind {
+                fill(1f, 0f, drawWidth - 1, drawHeight, ClickGuiTheme.settingFill)
+                if (expanded) {
+                    fill(
+                        1f,
+                        0f,
+                        drawWidth - 1,
+                        drawHeight,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.rowEnabled, 0x28)
+                    )
+                }
+                fill(
+                    1f,
+                    0f,
+                    drawWidth - 1,
+                    drawHeight,
+                    ClickGuiTheme.withAlpha(ClickGuiTheme.settingHover, (0x14 * hover).toInt())
                 )
-            )
-        }
-        val headerLineY = if (expanded) y + headerHeight - 1 else y + height - 1
-        graphics.fill(
-            x,
-            headerLineY,
-            x + width,
-            headerLineY + 1,
-            ClickGuiTheme.settingLine
-        )
-
-        val contentLeft = x + 4
-        val swatchRight = x + width - 5
-        val swatchLeft = swatchRight - 11
-        val textY = y + (headerHeight - font.lineHeight + 1) / 2
-
-        val valueText = setting.hex()
-        val valueWidth = font.width(valueText)
-        val availableWidth = (swatchLeft - 4 - contentLeft).coerceAtLeast(0)
-        val labelWidth = font.width(setting.name)
+                fill(0f, drawHeight - 1, drawWidth, drawHeight, ClickGuiTheme.settingLine)
+                fill(
+                    drawWidth - 16,
+                    2f,
+                    drawWidth - 5,
+                    drawHeight - 1,
+                    ClickGuiTheme.opaque(setting.value)
+                )
+            }
+    ) {
+        val hex = setting.hex()
         // Drop the hex readout on narrow panels so labels never overlap it.
-        val showValue = labelWidth + 4 + valueWidth <= availableWidth
-        val labelMaxWidth = if (showValue) {
-            availableWidth - 4 - valueWidth
-        } else {
-            availableWidth
-        }
+        val textWidth = measurer.measure(setting.name, style).size.width +
+            measurer.measure(hex, style).size.width
+        val showValue = textWidth / density + 28 <= maxWidth.value
 
-        graphics.text(
-            font,
-            font.plainSubstrByWidth(setting.name, labelMaxWidth),
-            contentLeft,
-            textY,
+        WingText(
+            setting.name,
             ClickGuiTheme.text,
-            true
-        )
-        graphics.fill(
-            swatchLeft,
-            y + 2,
-            swatchRight,
-            y + headerHeight - 1,
-            ClickGuiTheme.withAlpha(setting.value, 0xFF)
+            Modifier.align(Alignment.CenterStart).padding(start = 4.dp, end = 20.dp)
         )
         if (showValue) {
-            graphics.text(
-                font,
-                valueText,
-                swatchLeft - 4 - valueWidth,
-                textY,
+            WingText(
+                hex,
                 ClickGuiTheme.textEnabled,
-                true
+                Modifier.align(Alignment.CenterEnd).padding(end = 20.dp)
             )
         }
+    }
+}
 
-        if (!expanded) {
-            return
-        }
+@Composable
+private fun ColorPicker(setting: ColorSetting) {
+    var stored by remember(setting) { mutableStateOf(ColorMath.rgbToHsv(setting.value)) }
+    var drag by remember(setting) { mutableStateOf(PickerDrag.NONE) }
 
-        val pickerTop = y + headerHeight
-        graphics.fill(
-            x + 1,
-            pickerTop,
-            x + width - 1,
-            y + height - 1,
-            ClickGuiTheme.withAlpha(ClickGuiTheme.background, 0x66)
-        )
-        renderPicker(graphics, pickerTop)
-        graphics.fill(
-            x,
-            y + height - 1,
-            x + width,
-            y + height,
-            ClickGuiTheme.settingLine
-        )
+    // The stored HSV keeps the hue while the color is gray or black. It is
+    // ignored once something else has changed the setting.
+    fun current(): Hsv {
+        val matches = ColorMath.hsvToRgb(stored.hue, stored.saturation, stored.value) == setting.value
+        return if (matches) stored else ColorMath.rgbToHsv(setting.value)
     }
 
-    override fun tooltip(): TooltipInfo? {
-        if (pointerInPicker || setting.description.isBlank()) {
-            return null
-        }
-
-        return TooltipInfo(setting.name, setting.description)
+    fun apply(hsv: Hsv) {
+        stored = hsv
+        setting.set(ColorMath.hsvToRgb(hsv.hue, hsv.saturation, hsv.value))
     }
 
-    override fun mouseClicked(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {
-        syncFromSetting()
+    fun update(mouse: WingMouse) {
+        val width = mouse.width.roundToInt()
+        val size = wheelSize(width)
+        val left = (width - size) / 2
+        val hsv = current()
 
-        if (isHeaderHovered(mouseX, mouseY)) {
-            if (action != ClickAction.LEFT) {
-                return false
+        when (drag) {
+            PickerDrag.WHEEL -> {
+                val radius = size / 2f
+                val dx = (mouse.x - (left + radius)) / radius
+                val dy = (mouse.y - (PICKER_TOP_PADDING + radius)) / radius
+                val distance = sqrt(dx * dx + dy * dy)
+                val hue = if (distance > 0.0001f) ((atan2(dx, -dy) / TAU) + 1f) % 1f else hsv.hue
+                apply(Hsv(hue, distance.coerceIn(0f, 1f), hsv.value))
             }
 
-            expanded = !expanded
-            draggingWheel = false
-            draggingValue = false
-            return true
-        }
-
-        if (!expanded) {
-            return false
-        }
-        if (action != ClickAction.LEFT) {
-            return false
-        }
-
-        val wheel = wheelBounds()
-        if (mouseX >= wheel.left - 2 && mouseX < wheel.right + 2 &&
-            mouseY >= wheel.top - 2 && mouseY < wheel.bottom + 2
-        ) {
-            draggingWheel = true
-            updateFromWheel(mouseX, mouseY)
-            return true
-        }
-
-        val trackY = wheel.bottom + WHEEL_GAP
-        if (mouseX >= wheel.left - 3 && mouseX < wheel.right + 3 &&
-            mouseY >= trackY - 3 && mouseY < trackY + VALUE_TRACK_HEIGHT + 3
-        ) {
-            draggingValue = true
-            updateFromValue(mouseX)
-            return true
-        }
-        return false
-    }
-
-    override fun mouseDragged(mouseX: Int, mouseY: Int, action: ClickAction): Boolean {
-        if (action != ClickAction.LEFT) {
-            return false
-        }
-        if (draggingWheel) {
-            updateFromWheel(mouseX, mouseY)
-            return true
-        }
-        if (draggingValue) {
-            updateFromValue(mouseX)
-            return true
-        }
-        return false
-    }
-
-    override fun mouseReleased(mouseX: Int, mouseY: Int, action: ClickAction) {
-        draggingWheel = false
-        draggingValue = false
-    }
-
-    private fun renderPicker(graphics: GuiGraphicsExtractor, pickerTop: Int) {
-        val wheelSize = wheelSize()
-        val wheelX = x + (width - wheelSize) / 2
-        val wheelY = pickerTop + PICKER_TOP_PADDING
-
-        val wheelHandle = ColorWheelTextures.wheel()
-        graphics.blit(
-            wheelHandle.textureView(),
-            wheelHandle.sampler(),
-            wheelX,
-            wheelY,
-            wheelX + wheelSize,
-            wheelY + wheelSize,
-            0f,
-            1f,
-            0f,
-            1f
-        )
-
-        val radius = wheelSize / 2f
-        val angle = hue * TAU
-        val markerX = wheelX + radius + sin(angle) * saturation * radius
-        val markerY = wheelY + radius - cos(angle) * saturation * radius
-        val markerSize = minOf(13, wheelSize - 2).coerceAtLeast(7)
-        val markerLeft = (markerX - markerSize / 2f).roundToInt()
-        val markerTop = (markerY - markerSize / 2f).roundToInt()
-        val markerHandle = ColorWheelTextures.marker()
-        graphics.blit(
-            markerHandle.textureView(),
-            markerHandle.sampler(),
-            markerLeft,
-            markerTop,
-            markerLeft + markerSize,
-            markerTop + markerSize,
-            0f,
-            1f,
-            0f,
-            1f
-        )
-
-        val trackX = wheelX
-        val trackY = wheelY + wheelSize + WHEEL_GAP
-        val trackWidth = wheelSize
-        graphics.fill(
-            trackX - 1,
-            trackY - 1,
-            trackX + trackWidth + 1,
-            trackY + VALUE_TRACK_HEIGHT + 1,
-            0x80000000.toInt()
-        )
-        val segments = trackWidth.coerceAtMost(64).coerceAtLeast(2)
-        for (index in 0 until segments) {
-            val start = index * trackWidth / segments
-            val end = (index + 1) * trackWidth / segments
-            if (end <= start) {
-                continue
+            PickerDrag.VALUE -> {
+                val fraction = (mouse.x - left) / (size - 1).coerceAtLeast(1)
+                apply(Hsv(hsv.hue, hsv.saturation, fraction.coerceIn(0f, 1f)))
             }
-            val fraction = index.toFloat() / (segments - 1)
-            val color = ColorMath.hsvToRgb(hue, saturation, fraction)
-            graphics.fill(
-                trackX + start,
-                trackY,
-                trackX + end,
-                trackY + VALUE_TRACK_HEIGHT,
-                0xFF000000.toInt() or color
-            )
-        }
 
-        val thumbOffset = (value * (trackWidth - 1)).roundToInt()
-            .coerceIn(0, trackWidth - 1)
-        val thumbX = trackX + thumbOffset
-        graphics.fill(
-            thumbX - 1,
-            trackY - 2,
-            thumbX + 2,
-            trackY + VALUE_TRACK_HEIGHT + 2,
-            0xE0000000.toInt()
+            PickerDrag.NONE -> Unit
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val width = maxWidth.value.roundToInt()
+
+        Box(
+            Modifier.fillMaxWidth()
+                .height(pickerHeight(width).dp)
+                .wingMouse(
+                    onDrag = ::update,
+                    onRelease = { drag = PickerDrag.NONE }
+                ) { press ->
+                    if (press.secondary) return@wingMouse false
+
+                    val size = wheelSize(press.width.roundToInt())
+                    val left = (press.width.roundToInt() - size) / 2
+                    val top = PICKER_TOP_PADDING
+                    val trackY = top + size + WHEEL_GAP
+
+                    drag = when {
+                        press.x >= left - 2 && press.x < left + size + 2 &&
+                            press.y >= top - 2 && press.y < top + size + 2 -> PickerDrag.WHEEL
+
+                        press.x >= left - 3 && press.x < left + size + 3 &&
+                            press.y >= trackY - 3 &&
+                            press.y < trackY + VALUE_TRACK_HEIGHT + 3 -> PickerDrag.VALUE
+
+                        else -> PickerDrag.NONE
+                    }
+                    update(press)
+                    drag != PickerDrag.NONE
+                }
+                .drawBehind {
+                    fill(
+                        1f,
+                        0f,
+                        drawWidth - 1,
+                        drawHeight - 1,
+                        ClickGuiTheme.withAlpha(ClickGuiTheme.background, 0x66)
+                    )
+                    drawPicker(current())
+                    fill(0f, drawHeight - 1, drawWidth, drawHeight, ClickGuiTheme.settingLine)
+                }
         )
-        graphics.fill(
-            thumbX,
-            trackY - 1,
-            thumbX + 1,
-            trackY + VALUE_TRACK_HEIGHT + 1,
-            0xFFFFFFFF.toInt()
-        )
     }
+}
 
-    private fun updateFromWheel(mouseX: Int, mouseY: Int) {
-        val wheel = wheelBounds()
-        val radius = (wheel.right - wheel.left) / 2f
-        val dx = (mouseX - (wheel.left + wheel.right) / 2f) / radius
-        val dy = (mouseY - (wheel.top + wheel.bottom) / 2f) / radius
-        val distance = sqrt(dx * dx + dy * dy)
-        if (distance > 0.0001f) {
-            val angle = atan2(dx, -dy)
-            hue = ((angle / TAU) + 1f) % 1f
-        }
-        saturation = distance.coerceIn(0f, 1f)
-        applyHsv()
+private fun DrawScope.drawPicker(hsv: Hsv) {
+    val width = drawWidth.roundToInt()
+    val size = wheelSize(width)
+    val left = (width - size) / 2
+    val radius = size / 2f * density
+    val center = Offset((left + size / 2f) * density, (PICKER_TOP_PADDING + size / 2f) * density)
+
+    // Hue runs clockwise from twelve o'clock. Saturation fades to white at the center.
+    val hues = (0..6).map { step ->
+        Color(ClickGuiTheme.opaque(ColorMath.hsvToRgb(step / 6f, 1f, 1f)))
     }
-
-    private fun updateFromValue(mouseX: Int) {
-        val wheel = wheelBounds()
-        val trackWidth = (wheel.right - wheel.left).coerceAtLeast(1)
-        val fraction = (mouseX - wheel.left).toFloat() / (trackWidth - 1).coerceAtLeast(1)
-        value = fraction.coerceIn(0f, 1f)
-        applyHsv()
+    rotate(-90f, center) {
+        drawCircle(Brush.sweepGradient(hues, center), radius, center)
     }
-
-    private fun applyHsv() {
-        val rgb = ColorMath.hsvToRgb(hue, saturation, value)
-        lastRgb = rgb
-        setting.set(rgb)
-    }
-
-    private fun syncFromSetting(force: Boolean = false) {
-        if (!force && setting.value == lastRgb) {
-            return
-        }
-        val hsv = ColorMath.rgbToHsv(setting.value)
-        hue = hsv.hue
-        saturation = hsv.saturation
-        value = hsv.value
-        lastRgb = setting.value
-    }
-
-    private fun wheelSize(): Int {
-        return minOf(72, (width - 16).coerceAtLeast(20))
-    }
-
-    private fun pickerHeight(): Int {
-        return PICKER_TOP_PADDING + wheelSize() + WHEEL_GAP +
-            VALUE_TRACK_HEIGHT + PICKER_BOTTOM_PADDING
-    }
-
-    private data class Bounds(
-        val left: Int,
-        val top: Int,
-        val right: Int,
-        val bottom: Int
+    drawCircle(
+        Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), center, radius),
+        radius,
+        center
     )
 
-    private fun wheelBounds(): Bounds {
-        val wheelSize = wheelSize()
-        val left = x + (width - wheelSize) / 2
-        val top = y + headerHeight + PICKER_TOP_PADDING
-        return Bounds(left, top, left + wheelSize, top + wheelSize)
-    }
+    val angle = hsv.hue * TAU
+    val marker = Offset(
+        center.x + sin(angle) * hsv.saturation * radius,
+        center.y - cos(angle) * hsv.saturation * radius
+    )
+    val markerRadius = minOf(13, size - 2).coerceAtLeast(7) / 2f * density
+    drawCircle(Color.Black, markerRadius * 0.65f, marker, style = Stroke(markerRadius * 0.58f))
+    drawCircle(Color.White, markerRadius * 0.65f, marker, style = Stroke(markerRadius * 0.38f))
 
-    private fun isHeaderHovered(mouseX: Int, mouseY: Int): Boolean {
-        return mouseX >= x && mouseX < x + width &&
-            mouseY >= y && mouseY < y + headerHeight
-    }
+    val trackX = left.toFloat()
+    val trackY = (PICKER_TOP_PADDING + size + WHEEL_GAP).toFloat()
+    val trackBottom = trackY + VALUE_TRACK_HEIGHT
+    fill(trackX - 1, trackY - 1, trackX + size + 1, trackBottom + 1, 0x80000000.toInt())
 
-    private fun approach(current: Float, target: Float, step: Float): Float {
-        return when {
-            current < target -> minOf(target, current + step)
-            current > target -> maxOf(target, current - step)
-            else -> target
-        }
-    }
+    val full = Color(ClickGuiTheme.opaque(ColorMath.hsvToRgb(hsv.hue, hsv.saturation, 1f)))
+    drawRect(
+        Brush.horizontalGradient(
+            listOf(Color.Black, full),
+            startX = trackX * density,
+            endX = (trackX + size) * density
+        ),
+        topLeft = Offset(trackX * density, trackY * density),
+        size = Size(size * density, VALUE_TRACK_HEIGHT * density)
+    )
 
-    private companion object {
-        const val TAU = 6.2831855f
-        const val PICKER_TOP_PADDING = 7
-        const val WHEEL_GAP = 7
-        const val VALUE_TRACK_HEIGHT = 7
-        const val PICKER_BOTTOM_PADDING = 6
-    }
+    val thumbX = trackX + (hsv.value * (size - 1)).roundToInt().coerceIn(0, size - 1)
+    fill(thumbX - 1, trackY - 2, thumbX + 2, trackBottom + 2, 0xE0000000.toInt())
+    fill(thumbX, trackY - 1, thumbX + 1, trackBottom + 1, 0xFFFFFFFF.toInt())
 }

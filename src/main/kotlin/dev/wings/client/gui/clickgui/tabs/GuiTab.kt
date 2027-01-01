@@ -1,120 +1,61 @@
 package dev.wings.client.gui.clickgui.tabs
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.ClickGuiScreen
 import dev.wings.client.gui.clickgui.ClickGuiTheme
-import dev.wings.client.gui.components.GuiComponent
-import dev.wings.client.gui.components.SettingComponent
-import dev.wings.client.gui.components.SettingComponents
-import dev.wings.client.gui.components.TooltipInfo
-import dev.wings.client.gui.components.clickAction
-import net.minecraft.client.gui.GuiGraphicsExtractor
+import dev.wings.client.gui.components.SettingRow
+import dev.wings.client.gui.compose.WingScreen
+import dev.wings.client.module.setting.ColorSetting
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.input.MouseButtonEvent
 
 object GuiTab : ClickGuiTab(
     "GUI",
     "Open key, tooltips, and layout."
 ) {
-    override fun createScreen(): ClickGuiTabScreen = GuiTabScreen()
+    override fun createScreen(): Screen = GuiTabScreen()
 
     override fun isScreen(screen: Screen): Boolean = screen is GuiTabScreen
 }
 
-class GuiTabScreen : ClickGuiTabScreen(GuiTab) {
-    private val components: List<GuiComponent> = ClickGuiSettings.generalSettings.mapNotNull { setting ->
-        SettingComponents.create(setting)
-    }
+class GuiTabScreen : WingScreen(GuiTab) {
+    private val openPalettes = mutableStateSetOf<ColorSetting>()
 
-    private val resetButton = TabButton(
-        "Reset Layout",
-        "Moves every category panel back to its default position."
-    ) {
-        ClickGuiScreen.resetLayout()
-    }
+    @Composable
+    override fun Content() {
+        val settings = ClickGuiSettings.generalSettings
+        val panelWidth = minOf(260, maxOf(140, guiWidth - 24))
+        val panelHeight = ClickGuiTheme.panelHeader + 1 + 6 +
+            settings.size * ClickGuiTheme.settingHeight +
+            5 + ClickGuiTheme.BUTTON_HEIGHT + 6
+        val panelX = (guiWidth - panelWidth) / 2
+        val panelY = maxOf(contentTop, (guiHeight - panelHeight) / 2)
 
-    private var panelX = 0
-    private var panelY = 0
-    private var panelWidth = 0
-    private var panelHeight = 0
-
-    override fun renderContent(graphics: GuiGraphicsExtractor) {
-        layoutPanel()
-        renderWindow(graphics, panelX, panelY, panelWidth, panelHeight, "GUI")
-
-        components.forEach { component ->
-            component.render(graphics, font, mouseX, mouseY)
-        }
-        resetButton.render(graphics, font, mouseX, mouseY)
-
-    }
-
-    override fun contentMouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
-        layoutPanel()
-        val action = event.clickAction()
-
-        if (components.any { component -> component.mouseClicked(mouseX, mouseY, action) }) {
-            return true
-        }
-
-        return resetButton.mouseClicked(mouseX, mouseY, action)
-    }
-
-    override fun contentMouseDragged(
-        event: MouseButtonEvent,
-        dragX: Double,
-        dragY: Double
-    ): Boolean {
-        layoutPanel()
-        return components.any { component ->
-            component.mouseDragged(mouseX, mouseY, event.clickAction())
-        }
-    }
-
-    override fun contentMouseReleased(event: MouseButtonEvent): Boolean {
-        layoutPanel()
-        val action = event.clickAction()
-        components.forEach { component ->
-            component.mouseReleased(mouseX, mouseY, action)
-        }
-        return true
-    }
-
-    override fun contentTooltipAt(mouseX: Int, mouseY: Int): TooltipInfo? {
-        layoutPanel()
-        for (component in components) {
-            if (!component.isHovered(mouseX, mouseY)) {
-                continue
+        WingWindow(
+            "GUI",
+            Modifier.offset(panelX.dp, panelY.dp).size(panelWidth.dp, panelHeight.dp)
+        ) {
+            Column(Modifier.padding(top = 6.dp, start = 1.dp, end = 1.dp)) {
+                settings.forEach { setting -> SettingRow(setting, openPalettes) }
+                Spacer(Modifier.height(5.dp))
+                TabButton(
+                    "Reset Layout",
+                    "Moves every category panel back to its default position.",
+                    Modifier.fillMaxWidth()
+                ) {
+                    ClickGuiScreen.resetLayout()
+                }
             }
-            return (component as? SettingComponent<*>)?.tooltip()
         }
-
-        if (resetButton.contains(mouseX, mouseY)) {
-            return resetButton.tooltip()
-        }
-        return null
-    }
-
-    private fun layoutPanel() {
-        panelWidth = minOf(260, maxOf(140, width - 24))
-        panelX = (width - panelWidth) / 2
-
-        var relativeTop = ClickGuiTheme.panelHeader + 1 + 6
-        val componentTops = components.map { component ->
-            val top = relativeTop
-            relativeTop += component.height
-            top
-        }
-
-        val buttonTop = relativeTop + 5
-        relativeTop = buttonTop + resetButton.height
-
-        panelHeight = relativeTop + 6
-        panelY = maxOf(contentTop, (height - panelHeight) / 2)
-
-        components.forEachIndexed { index, component ->
-            component.layout(panelX + 1, panelY + componentTops[index], panelWidth - 2)
-        }
-        resetButton.layout(panelX + 1, panelY + buttonTop, panelWidth - 2)
     }
 }

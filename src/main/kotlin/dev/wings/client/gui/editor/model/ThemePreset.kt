@@ -24,7 +24,5 @@ internal data class ThemePreset(
     val screenMargin: Double = 10.0,
     val bottomMargin: Double = 5.0,
     val showBorders: Boolean = true,
-    val showSeparators: Boolean = true,
-    val snowfall: Boolean = false,
-    val festiveDecorations: Boolean = false
+    val showSeparators: Boolean = true
 )

@@ -28,6 +28,13 @@ object ClickGuiManager {
         return key != InputConstants.UNKNOWN.value && event.key() == key
     }
 
+    // True while the keypress that opened the GUI is still held. The same key
+    // event can reach the newly opened screen after the tick that opened it,
+    // which would otherwise close the GUI immediately.
+    fun isToggleSuppressed(event: KeyEvent): Boolean {
+        return suppressUntilRelease && matchesToggleKey(event)
+    }
+
     // Prevents the next tick from reopening the GUI when it was closed by its
     // own keybind while the key is still held.
     fun consumeToggleKey() {
@@ -65,7 +72,10 @@ object ClickGuiManager {
         }
 
         when (client.gui.screen()) {
-            null, is TitleScreen -> ClickGuiTabs.openModules()
+            null, is TitleScreen -> {
+                ClickGuiTabs.openModules()
+                suppressUntilRelease = true
+            }
             else -> Unit
         }
     }
