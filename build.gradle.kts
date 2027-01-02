@@ -23,8 +23,9 @@ dependencies {
     minecraft("com.mojang:minecraft:${project.property("minecraft_version")}")
     implementation("net.fabricmc:fabric-loader:${project.property("loader_version")}")
     implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
-    // PolyCompose is installed as its own mod and ships Compose, so none of this goes in our jar.
+    // PolyCompose ships Compose as nested jars, so bundling it also brings Compose along.
     implementation("org.polyfrost:polycompose-26.4-fabric:${project.property("polycompose_version")}")
+    include("org.polyfrost:polycompose-26.4-fabric:${project.property("polycompose_version")}")
     compileOnly("org.jetbrains.compose.runtime:runtime-desktop:${project.property("compose_version")}")
     compileOnly("org.jetbrains.compose.foundation:foundation-desktop:${project.property("compose_version")}")
     compileOnly("org.jetbrains.compose.animation:animation-core-desktop:${project.property("compose_version")}")
