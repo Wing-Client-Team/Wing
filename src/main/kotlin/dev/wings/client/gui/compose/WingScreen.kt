@@ -30,7 +30,16 @@ abstract class WingScreen(val tab: ClickGuiTab) : ComposeScreen() {
         onTabInit()
     }
 
+    override fun resize(width: Int, height: Int) {
+        super.resize(width, height)
+        guiWidth = width
+        guiHeight = height
+        onTabResize()
+    }
+
     protected open fun onTabInit() = Unit
+
+    protected open fun onTabResize() = Unit
 
     protected open fun onTabRemoved() = Unit
 

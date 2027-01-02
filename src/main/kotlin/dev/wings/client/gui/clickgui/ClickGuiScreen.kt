@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import dev.wings.client.config.ClickGuiLayout
 import dev.wings.client.gui.ClickGuiSettings
 import dev.wings.client.gui.clickgui.tabs.ModulesTab
 import dev.wings.client.gui.compose.WingScreen
@@ -54,12 +55,7 @@ class ClickGuiScreen : WingScreen(ModulesTab) {
             )
         }
 
-        if (width != lastWidth || height != lastHeight) {
-            savedPositions.clear()
-            lastWidth = width
-            lastHeight = height
-        }
-
+        val savedPositions = ClickGuiLayout.positions()
         if (savedPositions.isEmpty() || savedPositions.keys != panels.map { it.tag }.toSet()) {
             layoutDefault()
         } else {
@@ -73,6 +69,17 @@ class ClickGuiScreen : WingScreen(ModulesTab) {
             clampPanels()
         }
 
+        separatePanels()
+        savePositions()
+    }
+
+    override fun onTabResize() {
+        if (panels.isEmpty()) {
+            return
+        }
+
+        layoutPanels()
+        clampPanels()
         separatePanels()
         savePositions()
     }
@@ -609,9 +616,11 @@ class ClickGuiScreen : WingScreen(ModulesTab) {
     }
 
     private fun savePositions() {
-        panels.forEach { panel ->
-            savedPositions[panel.tag] = PanelPosition(panel.x, panel.y)
-        }
+        ClickGuiLayout.update(
+            panels.associate { panel ->
+                panel.tag to ClickGuiLayout.PanelPosition(panel.x, panel.y)
+            }
+        )
     }
 
     private enum class PushAxis {
@@ -628,20 +637,13 @@ class ClickGuiScreen : WingScreen(ModulesTab) {
         val heightLimit: Int
     )
 
-    private data class PanelPosition(val x: Int, val y: Int)
-
     companion object {
-        private val savedPositions = mutableMapOf<ModuleTags, PanelPosition>()
         private val expandedModules = mutableStateSetOf<Module>()
         private val collapsedCategories = mutableStateSetOf<ModuleTags>()
-        private var lastWidth = -1
-        private var lastHeight = -1
 
         fun resetLayout() {
-            savedPositions.clear()
+            ClickGuiLayout.clear()
             collapsedCategories.clear()
-            lastWidth = -1
-            lastHeight = -1
         }
     }
 }
