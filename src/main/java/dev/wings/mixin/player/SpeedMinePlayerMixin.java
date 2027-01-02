@@ -1,6 +1,6 @@
 package dev.wings.mixin.player;
 
-import dev.wings.client.module.modules.player.SpeedMine;
+import dev.wings.client.module.modules.world.SpeedMine;
 import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;

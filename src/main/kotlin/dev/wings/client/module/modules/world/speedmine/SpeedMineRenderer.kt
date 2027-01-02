@@ -1,4 +1,4 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
 import dev.wings.client.shared.BoxRenderer
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents

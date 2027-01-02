@@ -1,6 +1,6 @@
 package dev.wings.client.module.modules.combat
 
-import dev.wings.client.module.modules.player.SpeedMine
+import dev.wings.client.module.modules.world.SpeedMine
 import dev.wings.mixin.player.MultiPlayerGameModeAccessor
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos

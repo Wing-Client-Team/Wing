@@ -1,7 +1,7 @@
 package dev.wings.mixin.player;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import dev.wings.client.module.modules.player.SpeedMine;
+import dev.wings.client.module.modules.world.SpeedMine;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;

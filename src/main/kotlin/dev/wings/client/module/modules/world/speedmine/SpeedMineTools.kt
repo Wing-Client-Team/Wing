@@ -1,4 +1,4 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer

@@ -1,7 +1,7 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
-import dev.wings.client.module.modules.player.SpeedMineState.clickTimer
-import dev.wings.client.module.modules.player.SpeedMineState.startTimer
+import dev.wings.client.module.modules.world.SpeedMineState.clickTimer
+import dev.wings.client.module.modules.world.SpeedMineState.startTimer
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer

@@ -1,4 +1,4 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.ItemSwap

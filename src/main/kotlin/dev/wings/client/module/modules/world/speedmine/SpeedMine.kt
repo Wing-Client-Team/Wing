@@ -1,4 +1,4 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
@@ -19,7 +19,7 @@ import net.minecraft.world.phys.Vec3
 object SpeedMine : Module(
     name = "Speed Mine",
     description = "Click a block once to mine it. Lets you do other things meanwhile.",
-    category = ModuleTags.PLAYER
+    category = ModuleTags.WORLD
 ) {
     private const val RETRY_TICKS = 2
     private const val JUST_BROKEN = 100.0

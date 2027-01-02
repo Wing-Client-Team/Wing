@@ -4,8 +4,8 @@ package dev.wings.client.module
 
 enum class ModuleTags(val displayName: String) {
     COMBAT("Combat"),
-    MISC("Misc"),
+    WORLD("World"),
     RENDER("Render"),
     MOVEMENT("Movement"),
-    PLAYER("Player")
+    MISC("Misc")
 }

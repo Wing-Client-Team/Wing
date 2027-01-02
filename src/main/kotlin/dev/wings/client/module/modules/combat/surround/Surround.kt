@@ -1,6 +1,6 @@
 package dev.wings.client.module.modules.combat
 
-import dev.wings.client.module.modules.player.SpeedMine
+import dev.wings.client.module.modules.world.SpeedMine
 import dev.wings.client.module.setting.BooleanSetting
 import dev.wings.client.shared.BlockPlacing
 import dev.wings.client.shared.Feet

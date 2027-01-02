@@ -2,7 +2,7 @@ package dev.wings.client.module.modules.combat
 
 import dev.wings.client.module.Module
 import dev.wings.client.module.ModuleTags
-import dev.wings.client.module.modules.player.SpeedMine
+import dev.wings.client.module.modules.world.SpeedMine
 import dev.wings.client.module.modules.render.Freecam
 import dev.wings.client.shared.ItemSwap
 import dev.wings.client.shared.PacketQueue

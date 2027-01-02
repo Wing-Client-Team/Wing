@@ -1,4 +1,4 @@
-package dev.wings.client.module.modules.player
+package dev.wings.client.module.modules.world
 
 // Runs things a few ticks later.
 object SpeedMineTasks {

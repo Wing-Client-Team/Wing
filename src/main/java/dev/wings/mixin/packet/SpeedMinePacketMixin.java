@@ -1,6 +1,6 @@
 package dev.wings.mixin.packet;
 
-import dev.wings.client.module.modules.player.SpeedMineReply;
+import dev.wings.client.module.modules.world.SpeedMineReply;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;

@@ -1,6 +1,6 @@
 package dev.wings.mixin.player;
 
-import dev.wings.client.module.modules.player.SpeedMineState;
+import dev.wings.client.module.modules.world.SpeedMineState;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
