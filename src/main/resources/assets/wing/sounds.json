@@ -1,0 +1,13 @@
+{
+  "automeow": {
+    "sounds": [
+      "wing:automeow/meow1",
+      "wing:automeow/meow2",
+      "wing:automeow/meow3",
+      "wing:automeow/meow4",
+      "wing:automeow/meow5",
+      "wing:automeow/meow6",
+      "wing:automeow/meow7"
+    ]
+  }
+}
